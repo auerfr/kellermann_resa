@@ -8990,9 +8990,11 @@ def finance_generer_brouillons(request):
         return 's' if n > 1 else ''
 
     def _filtre_date(lst):
-        if not date_effet:
-            return lst
-        return [r for r in lst if r.date >= date_effet]
+        today = ddate.today()
+        result = [r for r in lst if r.date <= today]
+        if date_effet:
+            result = [r for r in result if r.date >= date_effet]
+        return result
 
     for loge in loges_actives:
         activite = _activite_loge_saison(loge, saison)
@@ -9357,9 +9359,12 @@ def finance_resa_reclasser(request, pk, resa_pk):
 
     debut_params = params.tarif_date_effet
     def _filtre_date(lst):
-        if not debut_params:
-            return lst
-        return [r for r in lst if r.date >= debut_params]
+        from datetime import date as _d
+        today = _d.today()
+        result = [r for r in lst if r.date <= today]
+        if debut_params:
+            result = [r for r in result if r.date >= debut_params]
+        return result
 
     facture.lignes.all().delete()
     ordre = 0
