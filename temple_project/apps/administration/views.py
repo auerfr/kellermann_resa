@@ -9843,7 +9843,8 @@ def finance_facture_pdf(request, pk):
     story.append(Spacer(1, 0.3*cm))
     story.append(Paragraph(
         f"Par chèque libellé au nom de l'<b>Association KELLERMANN</b> à envoyer à : "
-        f"<b>{tresorier_nom} — {tresorier_adresse}</b>",
+        f"<b>Association François KELLERMANN — 9 bis, rue Devilly — 57070 METZ</b>"
+        f" — à l'attention de <b>{tresorier_nom}</b>",
         nor))
     story.append(Spacer(1, 0.6*cm))
 
