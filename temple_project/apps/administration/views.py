@@ -4135,6 +4135,14 @@ def parametres(request):
             params.effectif_par_defaut = max(1, int(request.POST.get('effectif_par_defaut', 25)))
         except (ValueError, TypeError):
             pass
+        # Coordonnées trésorier / RIB
+        params.tresorier_nom       = request.POST.get('tresorier_nom',       params.tresorier_nom).strip()
+        params.tresorier_titre     = request.POST.get('tresorier_titre',     params.tresorier_titre).strip()
+        params.tresorier_email     = request.POST.get('tresorier_email',     params.tresorier_email).strip()
+        params.tresorier_telephone = request.POST.get('tresorier_telephone', params.tresorier_telephone).strip()
+        params.tresorier_adresse   = request.POST.get('tresorier_adresse',   params.tresorier_adresse).strip()
+        params.iban                = request.POST.get('iban',                params.iban).strip()
+        params.bic                 = request.POST.get('bic',                 params.bic).strip()
         params.save()
         messages.success(request, "Paramètres sauvegardés.")
         return redirect('administration:parametres')
@@ -9574,15 +9582,15 @@ def finance_facture_paiement(request, pk):
 
 @staff_required
 def finance_facture_pdf(request, pk):
-    """Génère le PDF d'une facture."""
+    """Génère le PDF d'une facture au format lettre officiel Kellermann."""
     from .models import Facture
     from io import BytesIO
-    from decimal import Decimal as D
+    from datetime import date as ddate
     from reportlab.lib.pagesizes import A4
     from reportlab.lib import colors
     from reportlab.lib.units import cm
     from reportlab.platypus import (SimpleDocTemplate, Table, TableStyle,
-                                    Paragraph, Spacer, HRFlowable)
+                                    Paragraph, Spacer, HRFlowable, KeepTogether)
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.lib.enums import TA_CENTER, TA_RIGHT, TA_LEFT
 
@@ -9592,140 +9600,231 @@ def finance_facture_pdf(request, pk):
 
     facture = get_object_or_404(Facture.objects.select_related('loge').prefetch_related('lignes'), pk=pk)
     params  = Parametres.get_instance()
+    loge    = facture.loge
     lignes  = list(facture.lignes.filter(facturable=True).order_by('ordre', 'type_ligne'))
 
+    # ── Données trésorier / coordonnées ──────────────────────────────────────
+    tresorier_nom   = params.tresorier_nom   or "— (à configurer dans Paramètres)"
+    tresorier_titre = params.tresorier_titre or "Trésorier(e) Kellermann"
+    tresorier_email = params.tresorier_email
+    tresorier_tel   = params.tresorier_telephone
+    tresorier_adr   = params.tresorier_adresse or "— (à configurer dans Paramètres)"
+    iban            = params.iban or "— (à configurer dans Paramètres)"
+    bic             = params.bic
+
+    date_emission = facture.date_emission or ddate.today()
+    num_facture   = facture.numero or f"(brouillon {facture.pk})"
+    libelle_virt  = num_facture
+
+    # ── ReportLab setup ───────────────────────────────────────────────────────
     buf = BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4,
                             leftMargin=2*cm, rightMargin=2*cm,
-                            topMargin=2*cm, bottomMargin=2*cm)
+                            topMargin=1.8*cm, bottomMargin=2.5*cm)
 
-    BLEU  = colors.HexColor('#0F2137')
+    BLEU  = colors.HexColor('#1e3a5f')
     GRIS  = colors.HexColor('#6B7280')
-    LIGNE = colors.HexColor('#E5E7EB')
-    VERT  = colors.HexColor('#065F46')
+    LIGNE = colors.HexColor('#c7d2e8')
+    BLANC = colors.white
+    GRISC = colors.HexColor('#f4f6fb')
 
-    styles = getSampleStyleSheet()
-    h1  = ParagraphStyle('h1',  fontName='Helvetica-Bold', fontSize=18, textColor=BLEU, spaceAfter=4)
-    h2  = ParagraphStyle('h2',  fontName='Helvetica-Bold', fontSize=11, textColor=BLEU, spaceBefore=10, spaceAfter=4)
-    sub = ParagraphStyle('sub', fontName='Helvetica',      fontSize=9,  textColor=GRIS, spaceAfter=2)
-    nor = ParagraphStyle('nor', fontName='Helvetica',      fontSize=9,  spaceAfter=3)
-    rig = ParagraphStyle('rig', fontName='Helvetica-Bold', fontSize=11, alignment=TA_RIGHT, textColor=BLEU)
+    s = ParagraphStyle
+    nor   = s('nor',  fontName='Helvetica',      fontSize=10, leading=14, spaceAfter=2)
+    bol   = s('bol',  fontName='Helvetica-Bold', fontSize=10, leading=14)
+    sub   = s('sub',  fontName='Helvetica',      fontSize=8.5, textColor=GRIS, leading=12)
+    ctr   = s('ctr',  fontName='Helvetica-Bold', fontSize=12, alignment=TA_CENTER,
+                      textColor=BLEU, spaceBefore=4, spaceAfter=4)
+    rgt   = s('rgt',  fontName='Helvetica',      fontSize=10, alignment=TA_RIGHT, leading=14)
+    rgtb  = s('rgtb', fontName='Helvetica-Bold', fontSize=10, alignment=TA_RIGHT, leading=14)
+    sml   = s('sml',  fontName='Helvetica',      fontSize=8,  textColor=GRIS, leading=11)
+    ital  = s('ital', fontName='Helvetica-Oblique', fontSize=9, textColor=GRIS, leading=12)
+    ftrs  = s('ftrs', fontName='Helvetica',      fontSize=7.5, textColor=GRIS, alignment=TA_CENTER)
 
     story = []
 
-    # ── En-tête ───────────────────────────────────────────────────────────────
-    header_data = [[
-        Paragraph("<b>Association Kellermann</b><br/>Temple des loges réunies<br/>Strasbourg", styles['Normal']),
-        Paragraph(
-            f"<b>FACTURE</b><br/>"
-            f"N° {facture.numero or '(brouillon)'}<br/>"
-            f"Saison {facture.saison}–{facture.saison + 1}",
-            ParagraphStyle('fac', fontName='Helvetica-Bold', fontSize=13, alignment=TA_RIGHT, textColor=BLEU)
-        ),
+    # ── 1. En-tête : émetteur (gauche) + date / N° (droite) ──────────────────
+    contact_lines = "Association François KELLERMANN<br/>9 bis, rue Devilly<br/>57070 METZ"
+    if tresorier_email:
+        contact_lines += f"<br/>{tresorier_email}"
+    if tresorier_tel:
+        contact_lines += f"<br/>{tresorier_tel}"
+
+    date_str = date_emission.strftime('%d/%m/%Y')
+    hdr_data = [[
+        Paragraph(contact_lines, nor),
+        Paragraph(f"Date : <b>{date_str}</b>", rgt),
     ]]
-    header_tbl = Table(header_data, colWidths=[9*cm, 8*cm])
-    header_tbl.setStyle(TableStyle([
-        ('VALIGN', (0,0), (-1,-1), 'TOP'),
-        ('BOTTOMPADDING', (0,0), (-1,-1), 12),
-    ]))
-    story.append(header_tbl)
-    story.append(HRFlowable(width='100%', thickness=1, color=BLEU))
-    story.append(Spacer(1, 0.4*cm))
+    hdr_tbl = Table(hdr_data, colWidths=[10*cm, 7*cm])
+    hdr_tbl.setStyle(TableStyle([('VALIGN', (0,0), (-1,-1), 'TOP')]))
+    story.append(hdr_tbl)
+    story.append(Spacer(1, 0.8*cm))
 
-    # ── Destinataire ──────────────────────────────────────────────────────────
-    loge = facture.loge
-    story.append(Paragraph("<b>Destinataire</b>", h2))
-    story.append(Paragraph(f"<b>{loge.nom}</b>", nor))
-    if loge.obedience:
-        story.append(Paragraph(str(loge.obedience), sub))
-    story.append(Paragraph(
-        f"Type : {'Loge bleue' if loge.type_loge == 'loge' else 'Haut grade'}",
-        sub))
-    story.append(Spacer(1, 0.3*cm))
+    # ── 2. Destinataire (justifié à droite) ───────────────────────────────────
+    dest_nom   = loge.nom
+    dest_assoc = getattr(loge, 'association_nom', '') or getattr(loge, 'obedience', '') or ''
+    dest_lines = f"<b>{dest_nom}</b>"
+    if dest_assoc:
+        dest_lines += f"<br/>{dest_assoc}"
 
-    # ── Dates ─────────────────────────────────────────────────────────────────
-    from datetime import date as ddate
-    em = facture.date_emission.strftime('%d/%m/%Y') if facture.date_emission else '—'
-    ec = facture.date_echeance.strftime('%d/%m/%Y') if facture.date_echeance else '—'
-    dates_data = [
-        ['Date d\'émission', em, 'Saison', f"{facture.saison}–{facture.saison + 1}"],
-        ['Échéance',        ec, 'Statut',  facture.get_statut_display()],
-    ]
-    dates_tbl = Table(dates_data, colWidths=[4*cm, 4.5*cm, 3*cm, 5.5*cm])
-    dates_tbl.setStyle(TableStyle([
-        ('FONTNAME',  (0,0), (0,-1), 'Helvetica-Bold'),
-        ('FONTNAME',  (2,0), (2,-1), 'Helvetica-Bold'),
-        ('FONTSIZE',  (0,0), (-1,-1), 9),
-        ('TEXTCOLOR', (0,0), (0,-1), GRIS),
-        ('TEXTCOLOR', (2,0), (2,-1), GRIS),
-        ('BOTTOMPADDING', (0,0), (-1,-1), 3),
-    ]))
-    story.append(dates_tbl)
+    dest_data = [['', Paragraph(dest_lines, rgtb)]]
+    dest_tbl  = Table(dest_data, colWidths=[8*cm, 9*cm])
+    dest_tbl.setStyle(TableStyle([('VALIGN', (0,0), (-1,-1), 'TOP')]))
+    story.append(dest_tbl)
+    story.append(Spacer(1, 0.6*cm))
+    story.append(Paragraph("Monsieur le Président,", nor))
     story.append(Spacer(1, 0.5*cm))
 
-    # ── Lignes ────────────────────────────────────────────────────────────────
-    story.append(Paragraph("Détail", h2))
-    tbl_data = [['Libellé', 'Qté', 'Unité', 'P.U. (€)', 'Total (€)']]
-    for l in lignes:
-        tbl_data.append([
-            l.libelle,
-            f"{l.quantite:g}",
-            l.unite,
-            f"{l.montant_unitaire:,.2f}",
-            f"{l.montant_total:,.2f}",
-        ])
-
-    col_w = [9*cm, 1.5*cm, 2*cm, 2.5*cm, 2*cm]
-    tbl = Table(tbl_data, colWidths=col_w, repeatRows=1)
-    tbl.setStyle(TableStyle([
-        ('BACKGROUND',   (0,0), (-1,0),  BLEU),
-        ('TEXTCOLOR',    (0,0), (-1,0),  colors.white),
-        ('FONTNAME',     (0,0), (-1,0),  'Helvetica-Bold'),
-        ('FONTSIZE',     (0,0), (-1,-1), 9),
-        ('ALIGN',        (1,0), (-1,-1), 'RIGHT'),
-        ('ALIGN',        (0,0), (0,-1),  'LEFT'),
-        ('ROWBACKGROUNDS',(0,1),(-1,-1), [colors.white, colors.HexColor('#F9FAFB')]),
-        ('GRID',         (0,0), (-1,-1), 0.3, LIGNE),
-        ('TOPPADDING',   (0,0), (-1,-1), 5),
-        ('BOTTOMPADDING',(0,0), (-1,-1), 5),
+    # ── 3. Titre facture dans encadré ─────────────────────────────────────────
+    saison_label = f"Saison {facture.saison}–{facture.saison + 1}"
+    titre_label  = f"Facture n° {num_facture} — {saison_label}"
+    titre_data   = [[Paragraph(titre_label, ctr)]]
+    titre_tbl    = Table(titre_data, colWidths=[17*cm])
+    titre_tbl.setStyle(TableStyle([
+        ('BOX',         (0,0), (-1,-1), 0.8, BLEU),
+        ('BACKGROUND',  (0,0), (-1,-1), GRISC),
+        ('TOPPADDING',  (0,0), (-1,-1), 7),
+        ('BOTTOMPADDING',(0,0),(-1,-1), 7),
     ]))
-    story.append(tbl)
+    story.append(titre_tbl)
+    story.append(Spacer(1, 0.6*cm))
+
+    # ── 4. Référence usager ───────────────────────────────────────────────────
+    num_usager = getattr(loge, 'numero_usager', '') or str(loge.pk)
+    ref_data = [
+        [Paragraph('<b>Numéro d\'usager :</b>', bol), Paragraph(str(num_usager), nor)],
+    ]
+    if facture.date_echeance:
+        ref_data.append([
+            Paragraph('<b>Échéance :</b>', bol),
+            Paragraph(facture.date_echeance.strftime('%d/%m/%Y'), nor),
+        ])
+    ref_tbl = Table(ref_data, colWidths=[5*cm, 12*cm])
+    ref_tbl.setStyle(TableStyle([
+        ('FONTSIZE', (0,0), (-1,-1), 10),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 4),
+    ]))
+    story.append(ref_tbl)
     story.append(Spacer(1, 0.4*cm))
 
-    # ── Total ─────────────────────────────────────────────────────────────────
-    total_data = [['', '', '', 'TOTAL TTC', f"{facture.total_ht:,.2f} €"]]
-    total_tbl  = Table(total_data, colWidths=col_w)
-    total_tbl.setStyle(TableStyle([
-        ('FONTNAME',     (0,0), (-1,-1), 'Helvetica-Bold'),
-        ('FONTSIZE',     (0,0), (-1,-1), 11),
-        ('TEXTCOLOR',    (3,0), (-1,-1), BLEU),
-        ('ALIGN',        (3,0), (-1,-1), 'RIGHT'),
-        ('TOPPADDING',   (0,0), (-1,-1), 6),
+    # ── 5. Lignes de facturation ──────────────────────────────────────────────
+    if lignes:
+        tbl_data = [[
+            Paragraph('<b>Libellé</b>', s('th', fontName='Helvetica-Bold', fontSize=9, textColor=BLANC)),
+            Paragraph('<b>Qté</b>',    s('thc', fontName='Helvetica-Bold', fontSize=9, textColor=BLANC, alignment=TA_RIGHT)),
+            Paragraph('<b>Unité</b>',  s('thu', fontName='Helvetica-Bold', fontSize=9, textColor=BLANC)),
+            Paragraph('<b>P.U. (€)</b>', s('thr', fontName='Helvetica-Bold', fontSize=9, textColor=BLANC, alignment=TA_RIGHT)),
+            Paragraph('<b>Total (€)</b>', s('thr2', fontName='Helvetica-Bold', fontSize=9, textColor=BLANC, alignment=TA_RIGHT)),
+        ]]
+        for lg in lignes:
+            tbl_data.append([
+                Paragraph(lg.libelle, s('td', fontName='Helvetica', fontSize=9)),
+                Paragraph(f"{lg.quantite:g}", s('tdn', fontName='Helvetica', fontSize=9, alignment=TA_RIGHT)),
+                Paragraph(lg.unite or '', s('tdu', fontName='Helvetica', fontSize=9)),
+                Paragraph(f"{lg.montant_unitaire:,.2f}", s('tdp', fontName='Helvetica', fontSize=9, alignment=TA_RIGHT)),
+                Paragraph(f"{lg.montant_total:,.2f}", s('tdt', fontName='Helvetica-Bold', fontSize=9, alignment=TA_RIGHT)),
+            ])
+        col_w = [8.5*cm, 1.5*cm, 2*cm, 2.5*cm, 2.5*cm]
+        det_tbl = Table(tbl_data, colWidths=col_w, repeatRows=1)
+        det_tbl.setStyle(TableStyle([
+            ('BACKGROUND',    (0,0), (-1,0),   BLEU),
+            ('FONTSIZE',      (0,0), (-1,-1),  9),
+            ('ROWBACKGROUNDS',(0,1), (-1,-1),  [BLANC, GRISC]),
+            ('GRID',          (0,0), (-1,-1),  0.3, LIGNE),
+            ('TOPPADDING',    (0,0), (-1,-1),  5),
+            ('BOTTOMPADDING', (0,0), (-1,-1),  5),
+        ]))
+        story.append(det_tbl)
+        story.append(Spacer(1, 0.3*cm))
+
+    # ── 6. Montant total ──────────────────────────────────────────────────────
+    montant_str = f"{facture.total_ht:,.2f} €".replace(',', ' ').replace('.', ',')
+    mont_data = [[
+        Paragraph('<b>Montant de la facture :</b>',
+                  s('ml', fontName='Helvetica-Bold', fontSize=13, textColor=BLEU)),
+        Paragraph(f'<b>{montant_str}</b>',
+                  s('mr', fontName='Helvetica-Bold', fontSize=13, textColor=BLEU, alignment=TA_RIGHT)),
+    ]]
+    if lignes and len(lignes) == 1 and lignes[0].quantite and lignes[0].montant_unitaire:
+        sous_detail = (f"{lignes[0].quantite:g} {lignes[0].unite or 'membres'}"
+                       f" × {lignes[0].montant_unitaire:,.2f} €")
+        mont_data.append([
+            Paragraph(sous_detail, sub),
+            Paragraph('', sub),
+        ])
+    mont_tbl = Table(mont_data, colWidths=[11*cm, 6*cm])
+    mont_tbl.setStyle(TableStyle([
+        ('VALIGN',       (0,0), (-1,-1), 'MIDDLE'),
         ('BOTTOMPADDING',(0,0), (-1,-1), 6),
-        ('LINEABOVE',    (3,0), (-1,0),  1, BLEU),
+        ('TOPPADDING',   (0,0), (-1,-1), 6),
     ]))
-    story.append(total_tbl)
+    story.append(mont_tbl)
+    story.append(Spacer(1, 0.5*cm))
 
-    # ── Notes ─────────────────────────────────────────────────────────────────
+    # ── 7. Notes ──────────────────────────────────────────────────────────────
     if facture.notes:
+        story.append(Paragraph(facture.notes.replace('\n', '<br/>'), ital))
         story.append(Spacer(1, 0.4*cm))
-        story.append(Paragraph("<b>Notes</b>", h2))
-        story.append(Paragraph(facture.notes.replace('\n', '<br/>'), nor))
 
-    # ── Pied de page ──────────────────────────────────────────────────────────
-    story.append(Spacer(1, 1*cm))
-    story.append(HRFlowable(width='100%', thickness=0.5, color=LIGNE))
-    story.append(Spacer(1, 0.2*cm))
+    # ── 8. Signature trésorier ────────────────────────────────────────────────
+    sig_data = [['', Paragraph(f"<b>{tresorier_nom}</b>", rgtb)],
+                ['', Paragraph(tresorier_titre, rgt)]]
+    sig_tbl  = Table(sig_data, colWidths=[9*cm, 8*cm])
+    sig_tbl.setStyle(TableStyle([('VALIGN', (0,0), (-1,-1), 'TOP')]))
+    story.append(sig_tbl)
+    story.append(Spacer(1, 0.6*cm))
+
+    # ── 9. Instructions de règlement ──────────────────────────────────────────
+    story.append(Paragraph("<b>Merci de régler cette facture :</b>", bol))
+    story.append(Spacer(1, 0.3*cm))
+
+    reg_lines = [
+        [Paragraph('Par virement :', nor),
+         Paragraph(f"<b>{iban}</b>", bol)],
+        [Paragraph('Avec le libellé :', nor),
+         Paragraph(f"<b>{libelle_virt}</b>", bol)],
+    ]
+    if bic:
+        reg_lines.append([Paragraph('BIC :', nor), Paragraph(bic, nor)])
+    reg_tbl = Table(reg_lines, colWidths=[4*cm, 13*cm])
+    reg_tbl.setStyle(TableStyle([
+        ('FONTSIZE', (0,0), (-1,-1), 10),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 3),
+    ]))
+    story.append(reg_tbl)
+    story.append(Spacer(1, 0.3*cm))
     story.append(Paragraph(
-        "Association Kellermann · Strasbourg · SIRET XXXXX · "
-        "Tout règlement par virement à IBAN FRXX XXXX XXXX XXXX XXXX XXXX XXX",
-        ParagraphStyle('footer', fontName='Helvetica', fontSize=7.5, textColor=GRIS, alignment=TA_CENTER)
-    ))
+        f"Par chèque libellé au nom de l'<b>Association KELLERMANN</b> à envoyer à : "
+        f"<b>{tresorier_nom} — {tresorier_adresse}</b>",
+        nor))
+    story.append(Spacer(1, 0.6*cm))
+
+    # ── 10. Coupon-réponse ────────────────────────────────────────────────────
+    story.append(HRFlowable(width='100%', thickness=0.5, color=GRIS, dash=(4, 4)))
+    story.append(Spacer(1, 0.3*cm))
+    coupon_data = [
+        [Paragraph('<b>N° de référence</b>', sml), Paragraph(f'<b>{num_facture}</b>', sml)],
+        [Paragraph('<b>Atelier</b>', sml),         Paragraph(f'<b>{loge.nom}</b>', sml)],
+        [Paragraph('<b>Montant</b>', sml),          Paragraph(f'<b>{montant_str}</b>', sml)],
+    ]
+    if dest_assoc:
+        coupon_data.append([Paragraph('<b>Association profane</b>', sml),
+                            Paragraph(str(dest_assoc), sml)])
+    coup_tbl = Table(coupon_data, colWidths=[5*cm, 12*cm])
+    coup_tbl.setStyle(TableStyle([
+        ('BOX',         (0,0), (-1,-1), 0.5, GRIS),
+        ('INNERGRID',   (0,0), (-1,-1), 0.3, LIGNE),
+        ('BACKGROUND',  (0,0), (0,-1),  GRISC),
+        ('FONTNAME',    (0,0), (0,-1),  'Helvetica-Bold'),
+        ('TOPPADDING',  (0,0), (-1,-1), 5),
+        ('BOTTOMPADDING',(0,0),(-1,-1), 5),
+        ('FONTSIZE',    (0,0), (-1,-1), 9),
+    ]))
+    story.append(coup_tbl)
 
     doc.build(story)
     buf.seek(0)
-    num = facture.numero or f'brouillon-{facture.pk}'
-    fname = f"Facture_{num}_{loge.nom.replace(' ','_')}.pdf"
+    num_safe = (facture.numero or f'brouillon-{facture.pk}').replace('/', '-')
+    fname    = f"Facture_{num_safe}_{loge.nom.replace(' ','_')}.pdf"
     resp = HttpResponse(buf.read(), content_type='application/pdf')
     resp['Content-Disposition'] = f'inline; filename="{fname}"'
     return resp

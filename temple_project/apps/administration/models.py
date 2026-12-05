@@ -55,6 +55,25 @@ class Parametres(models.Model):
         null=True, blank=True, default=date(2026, 6, 12),
         help_text="Date d'entrée en vigueur des tarifs (vote AG). Les occupations "
                   "antérieures ne sont pas facturées.")
+    # ── Coordonnées trésorier / RIB ──────────────────────────────────────────
+    tresorier_nom = models.CharField(
+        max_length=100, blank=True,
+        help_text="Nom complet du/de la trésorier(e) tel qu'il apparaît sur les factures.")
+    tresorier_titre = models.CharField(
+        max_length=80, blank=True, default="Trésorier(e) Kellermann",
+        help_text="Titre affiché sous le nom sur les factures.")
+    tresorier_email = models.EmailField(blank=True)
+    tresorier_telephone = models.CharField(max_length=30, blank=True)
+    tresorier_adresse = models.CharField(
+        max_length=200, blank=True,
+        help_text="Adresse postale du/de la trésorier(e) pour envoi de chèques.")
+    iban = models.CharField(
+        max_length=50, blank=True, default="FR76 1470 7001 0100 1194 4438 897",
+        help_text="IBAN du compte bancaire de l'association.")
+    bic = models.CharField(
+        max_length=20, blank=True, default="CCBPFRPPMTZ",
+        help_text="BIC / Code SWIFT.")
+
     # ── Module finance (facturation annuelle par loge) ────────────────────────
     module_finance_actif = models.BooleanField(
         default=False,

@@ -97,6 +97,51 @@
         </div>
       </div>
 
+      <hr class="my-3">
+      <div class="fw-semibold mb-2" style="color:#0F2137;">🏦 Trésorier(e) &amp; coordonnées bancaires</div>
+      <div class="text-muted small mb-3">Ces informations sont intégrées automatiquement sur les factures PDF générées.</div>
+      <div class="row g-3 mb-3">
+        <div class="col-md-5">
+          <label class="form-label fw-semibold">Nom du/de la trésorier(e)</label>
+          <input type="text" name="tresorier_nom" value="{{ params.tresorier_nom }}" class="form-control"
+                 placeholder="ex : Estelle MOLARD-JACQUES">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Titre</label>
+          <input type="text" name="tresorier_titre" value="{{ params.tresorier_titre }}" class="form-control"
+                 placeholder="ex : Trésorier(e) Kellermann">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Téléphone <span class="text-muted fw-normal small">(optionnel)</span></label>
+          <input type="text" name="tresorier_telephone" value="{{ params.tresorier_telephone }}" class="form-control"
+                 placeholder="ex : 06 12 34 56 78">
+        </div>
+      </div>
+      <div class="row g-3 mb-3">
+        <div class="col-md-5">
+          <label class="form-label fw-semibold">Email de contact</label>
+          <input type="email" name="tresorier_email" value="{{ params.tresorier_email }}" class="form-control"
+                 placeholder="ex : tresorier@kellermann.fr">
+        </div>
+        <div class="col-md-7">
+          <label class="form-label fw-semibold">Adresse postale <span class="text-muted fw-normal small">(pour envoi de chèques)</span></label>
+          <input type="text" name="tresorier_adresse" value="{{ params.tresorier_adresse }}" class="form-control"
+                 placeholder="ex : 2, Rue de Tivoli - 57070 METZ">
+        </div>
+      </div>
+      <div class="row g-3 mb-3">
+        <div class="col-md-7">
+          <label class="form-label fw-semibold">IBAN</label>
+          <input type="text" name="iban" value="{{ params.iban }}" class="form-control font-monospace"
+                 placeholder="FR76 1470 7001 0100 1194 4438 897">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">BIC</label>
+          <input type="text" name="bic" value="{{ params.bic }}" class="form-control font-monospace"
+                 placeholder="CCBPFRPPMTZ">
+        </div>
+      </div>
+
       <div class="d-flex gap-3">
         <button type="submit" class="btn px-4" style="background:#0F2137;color:white;">Enregistrer</button>
         <a href="{% url 'administration:tableau_de_bord' %}" class="btn btn-outline-secondary">Annuler</a>
