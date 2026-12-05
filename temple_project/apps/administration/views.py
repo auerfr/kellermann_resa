@@ -9496,7 +9496,9 @@ def finance_facture_emettre(request, pk):
     if facture.statut != 'brouillon':
         messages.error(request, "Cette facture n'est pas à l'état brouillon.")
     else:
-        facture.numero        = _prochain_numero_facture(facture.saison)
+        # Conserver le numéro existant si la facture est en correction (déjà numérotée)
+        if not facture.numero:
+            facture.numero = _prochain_numero_facture(facture.saison)
         facture.statut        = 'emise'
         facture.date_emission = ddate.today()
         facture.save(update_fields=['numero', 'statut', 'date_emission', 'updated_at'])
@@ -9551,6 +9553,48 @@ def finance_facture_reactiver(request, pk):
         facture.statut = 'brouillon'
         facture.save(update_fields=['statut', 'updated_at'])
         messages.success(request, "Facture remise en brouillon. Vous pouvez la régénérer ou l'émettre.")
+
+    from django.urls import reverse
+    return redirect(reverse('administration:finance_facture_detail', args=[pk]))
+
+
+@staff_required
+def finance_facture_corriger(request, pk):
+    """Remet une facture ÉMISE en brouillon pour correction (contestation).
+
+    Exige un motif qui est consigné dans les notes avec la date.
+    Le numéro de facture est conservé pour la traçabilité.
+    """
+    from .models import Facture
+    from datetime import date as ddate
+
+    guard = _finance_guard(request)
+    if guard:
+        return guard
+
+    if request.method != 'POST':
+        return redirect('administration:finance_saison')
+
+    facture = get_object_or_404(Facture, pk=pk)
+    if facture.statut != 'emise':
+        messages.error(request, "Seule une facture émise peut être remise en correction.")
+    else:
+        motif = request.POST.get('motif', '').strip()
+        if not motif:
+            messages.error(request, "Un motif de correction est obligatoire.")
+            from django.urls import reverse
+            return redirect(reverse('administration:finance_facture_detail', args=[pk]))
+        # Ajouter le motif aux notes avec date et auteur
+        entry = (
+            f"[{ddate.today().strftime('%d/%m/%Y')} — {request.user.get_full_name() or request.user.username}] "
+            f"Remise en correction : {motif}"
+        )
+        facture.notes = (facture.notes + "\n\n" + entry).strip() if facture.notes else entry
+        facture.statut = 'brouillon'
+        facture.save(update_fields=['statut', 'notes', 'updated_at'])
+        messages.success(request,
+            f"Facture {facture.numero} remise en brouillon pour correction. "
+            f"Le numéro est conservé et le motif est enregistré dans les notes.")
 
     from django.urls import reverse
     return redirect(reverse('administration:finance_facture_detail', args=[pk]))
@@ -9882,14 +9926,19 @@ def finance_facture_envoyer(request, pk):
         if from_email and '<' not in from_email:
             from_email = f"Kellermann Réservations <{from_email}>"
         conn = get_email_connection()
+        cc_list = []
+        if p and getattr(p, 'tresorier_email', ''):
+            cc_list.append(p.tresorier_email)
         mail = DjEmailMessage(
             subject=sujet, body=corps,
             from_email=from_email, to=[destinataire],
+            cc=cc_list,
             connection=conn,
         )
         mail.attach(fname, pdf_bytes, 'application/pdf')
         mail.send()
-        messages.success(request, f"Facture envoyée à {destinataire}.")
+        cc_info = f" (copie à {p.tresorier_email})" if cc_list else ""
+        messages.success(request, f"Facture envoyée à {destinataire}{cc_info}.")
     except Exception as exc:
         messages.error(request, f"Erreur d'envoi : {exc}")
 

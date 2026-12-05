@@ -42,6 +42,10 @@
         ✉️ Envoyer par email
       </button>
     </form>
+    <button type="button" class="btn btn-outline-warning btn-sm"
+            data-bs-toggle="modal" data-bs-target="#modalCorriger">
+      ✏️ Corriger
+    </button>
     {% endif %}
     {% if facture.statut in 'brouillon,emise' %}
     <form method="post" action="{% url 'administration:finance_facture_annuler' facture.pk %}"
@@ -439,5 +443,38 @@
     {% endif %}
   </div>
 </div>
+
+{% if facture.statut == 'emise' %}
+<!-- Modal : remise en brouillon pour correction -->
+<div class="modal fade" id="modalCorriger" tabindex="-1" aria-labelledby="modalCorrigerLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header" style="background:#1e3a5f;color:white;">
+        <h5 class="modal-title" id="modalCorrigerLabel">✏️ Corriger la facture {{ facture.numero }}</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="post" action="{% url 'administration:finance_facture_corriger' facture.pk %}">
+        {% csrf_token %}
+        <div class="modal-body">
+          <p class="text-muted small mb-3">
+            La facture repassera en <strong>brouillon</strong> et pourra être modifiée (lignes, montant)
+            puis réémise avec le <strong>même numéro {{ facture.numero }}</strong>.
+            Le motif sera consigné dans les notes pour traçabilité.
+          </p>
+          <label for="motif_correction" class="form-label fw-semibold">
+            Motif de correction <span class="text-danger">*</span>
+          </label>
+          <textarea id="motif_correction" name="motif" class="form-control" rows="3" required
+                    placeholder="ex : Montant contesté par la loge — effectif à revoir"></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Annuler</button>
+          <button type="submit" class="btn btn-warning btn-sm">Remettre en brouillon pour correction</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
 
 {% endblock %}
