@@ -9638,9 +9638,8 @@ def finance_nouvelle_ponctuelle(request):
     resas_all = Reservation.objects.filter(
         type_reservation__in=['exceptionnelle', 'congres'],
         facturable=True,
-        date__lte=today,
         date__gte=debut_saison,
-        date__lte=fin_saison,
+        date__lte=today,
     ).select_related('loge').order_by('loge__nom', 'date')
 
     # IDs déjà couverts par une facture ponctuelle non annulée
