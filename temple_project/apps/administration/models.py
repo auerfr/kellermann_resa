@@ -438,6 +438,14 @@ class Facture(models.Model):
         on_delete=models.SET_NULL, related_name='factures',
         help_text="Schéma de tarification utilisé pour générer cette facture"
     )
+    TYPE_FACTURE_CHOICES = [
+        ('annuelle',   'Cotisations annuelles'),
+        ('ponctuelle', 'Ponctuelle — événement'),
+    ]
+    type_facture = models.CharField(
+        max_length=20, choices=TYPE_FACTURE_CHOICES, default='annuelle',
+        db_index=True,
+    )
     created_at    = models.DateTimeField(auto_now_add=True)
     updated_at    = models.DateTimeField(auto_now=True)
 
@@ -446,7 +454,11 @@ class Facture(models.Model):
         verbose_name_plural = "Factures"
         ordering            = ['-saison', 'loge__nom']
         constraints = [
-            models.UniqueConstraint(fields=['loge', 'saison'], name='finance_facture_loge_saison_uniq'),
+            models.UniqueConstraint(
+                fields=['loge', 'saison'],
+                condition=models.Q(type_facture='annuelle'),
+                name='finance_facture_loge_saison_uniq',
+            ),
         ]
         indexes = [
             models.Index(fields=['-saison', 'statut'], name='finance_facture_saison_idx'),

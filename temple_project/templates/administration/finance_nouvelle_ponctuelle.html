@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Nouvelle facture ponctuelle{% endblock %}
+{% block content %}
+
+<div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+  <div>
+    <h1 class="h3 mb-1" style="color:#0F2137;">➕ Nouvelle facture ponctuelle</h1>
+    <p class="text-muted small mb-0">Facturer un ou plusieurs événements exceptionnels passés</p>
+  </div>
+  <a href="{% url 'administration:finance_saison' %}" class="btn btn-outline-secondary btn-sm">← Retour Finance</a>
+</div>
+
+{% if messages %}{% for msg in messages %}
+<div class="alert alert-{% if msg.tags == 'error' %}danger{% else %}{{ msg.tags }}{% endif %} py-2">{{ msg }}</div>
+{% endfor %}{% endif %}
+
+{# Étape 1 : sélection de la loge #}
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header temple-header">1. Sélectionner la loge</div>
+  <div class="card-body">
+    <form method="get" class="d-flex gap-2 align-items-end flex-wrap">
+      <div>
+        <label class="form-label fw-semibold small">Loge</label>
+        <select name="loge_id" class="form-select form-select-sm" style="min-width:260px;" onchange="this.form.submit()">
+          <option value="">— Choisir une loge —</option>
+          {% for l in loges %}
+          <option value="{{ l.pk }}" {% if loge and loge.pk == l.pk %}selected{% endif %}>{{ l.nom }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if loge %}
+{# Étape 2 : sélection des réservations #}
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="loge_id" value="{{ loge.pk }}">
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header temple-header">
+      2. Événements de <strong>{{ loge.nom }}</strong> — Saison {{ saison }}-{{ saison|add:1 }}
+    </div>
+    {% if resas_dispo %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th class="ps-3" style="width:40px;">
+              <input type="checkbox" id="checkAll" class="form-check-input" checked>
+            </th>
+            <th>Date</th>
+            <th>Type</th>
+            <th>Temple</th>
+            <th class="text-end pe-3">Tarif</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in resas_dispo %}
+          <tr>
+            <td class="ps-3">
+              <input type="checkbox" name="resa_ids" value="{{ r.pk }}"
+                     class="form-check-input resa-check" checked>
+            </td>
+            <td class="fw-semibold">{{ r.date|date:"d/m/Y" }}</td>
+            <td>
+              {% if r.type_reservation == 'congres' %}
+                <span class="badge bg-primary">Congrès</span>
+              {% elif r.sous_type == 'funebre' %}
+                <span class="badge bg-dark">Funèbre</span>
+              {% elif r.besoin_agapes %}
+                <span class="badge bg-info text-dark">Exc. + agapes</span>
+              {% else %}
+                <span class="badge bg-secondary">Exceptionnel</span>
+              {% endif %}
+            </td>
+            <td class="text-muted small">{{ r.temple }}</td>
+            <td class="text-end pe-3 fw-semibold">
+              {% if r.type_reservation == 'congres' %}
+                {{ params.tarif_congres_jour|floatformat:0 }} €/j
+              {% elif r.sous_type == 'funebre' %}
+                {{ params.tarif_funebre|floatformat:0 }} €
+              {% elif r.besoin_agapes %}
+                {{ params.tarif_exc_avec_agapes|floatformat:0 }} €
+              {% else %}
+                {{ params.tarif_exc_sans_agapes|floatformat:0 }} €
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="card-footer d-flex justify-content-between align-items-center gap-2">
+      <span class="text-muted small">{{ resas_dispo|length }} événement(s) disponible(s)</span>
+      <button type="submit" class="btn btn-success btn-sm px-4">
+        ✅ Créer le brouillon
+      </button>
+    </div>
+    {% else %}
+    <div class="card-body text-center text-muted py-4">
+      Aucun événement exceptionnel passé à facturer pour cette loge sur la saison {{ saison }}-{{ saison|add:1 }}.
+    </div>
+    {% endif %}
+  </div>
+</form>
+
+<script>
+document.getElementById('checkAll').addEventListener('change', function() {
+  document.querySelectorAll('.resa-check').forEach(cb => cb.checked = this.checked);
+});
+</script>
+{% endif %}
+
+{% endblock %}

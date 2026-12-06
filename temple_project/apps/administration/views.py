@@ -9606,6 +9606,117 @@ def finance_facture_corriger(request, pk):
 
 
 @staff_required
+def finance_nouvelle_ponctuelle(request):
+    """Crée une facture ponctuelle pour un ou plusieurs événements exceptionnels."""
+    from .models import Facture, LigneFacture
+    from decimal import Decimal as D
+    from temple_project.apps.reservations.models import Reservation
+    from temple_project.apps.loges.models import Loge
+    import datetime
+
+    guard = _finance_guard(request)
+    if guard:
+        return guard
+
+    params = Parametres.get_instance()
+    saison = _annee_saison_courante()
+    today = datetime.date.today()
+
+    loges = Loge.objects.filter(actif=True).order_by('nom')
+    loge_id = request.GET.get('loge_id') or request.POST.get('loge_id')
+    loge = None
+    resas_dispo = []
+
+    if loge_id:
+        loge = get_object_or_404(Loge, pk=loge_id)
+        debut_saison = datetime.date(saison, 9, 1)
+        fin_saison   = datetime.date(saison + 1, 8, 31)
+        resas_all = Reservation.objects.filter(
+            loge=loge,
+            type_reservation__in=['exceptionnelle', 'congres'],
+            date__lte=today,
+            date__gte=debut_saison,
+        ).filter(date__lte=fin_saison).order_by('date')
+        # Exclure celles déjà dans une facture ponctuelle non annulée
+        resas_facturees_ids = set(
+            LigneFacture.objects.filter(
+                facture__loge=loge,
+                facture__saison=saison,
+                facture__type_facture='ponctuelle',
+                facture__statut__in=['brouillon', 'emise', 'payee'],
+                reservation__isnull=False,
+            ).values_list('reservation_id', flat=True)
+        )
+        resas_dispo = [r for r in resas_all if r.pk not in resas_facturees_ids]
+
+    if request.method == 'POST':
+        if not loge:
+            messages.error(request, "Loge non trouvée.")
+            return redirect('administration:finance_nouvelle_ponctuelle')
+
+        resa_ids = request.POST.getlist('resa_ids')
+        if not resa_ids:
+            messages.error(request, "Sélectionnez au moins une réservation.")
+            return render(request, 'administration/finance_nouvelle_ponctuelle.html', {
+                'loges': loges, 'loge': loge, 'resas_dispo': resas_dispo,
+                'saison': saison, 'params': params,
+            })
+
+        resas_sel = Reservation.objects.filter(pk__in=resa_ids, loge=loge)
+        facture = Facture.objects.create(
+            loge=loge, saison=saison,
+            type_facture='ponctuelle',
+            statut='brouillon',
+        )
+
+        for ordre, resa in enumerate(resas_sel.order_by('date')):
+            if resa.type_reservation == 'congres':
+                nb_jours = (resa.date_fin - resa.date).days if resa.date_fin and resa.date_fin > resa.date else 1
+                tarif = params.tarif_congres_jour
+                libelle = f"Congrès / session — {resa.date.strftime('%d/%m/%Y')}"
+                if nb_jours > 1:
+                    libelle += f" au {resa.date_fin.strftime('%d/%m/%Y')} ({nb_jours} j)"
+                quantite = D(str(nb_jours))
+                unite = 'jour'
+            elif getattr(resa, 'sous_type', None) == 'funebre':
+                tarif = params.tarif_funebre
+                libelle = f"Tenue funèbre — {resa.date.strftime('%d/%m/%Y')}"
+                quantite = D('1')
+                unite = 'tenue'
+            elif resa.besoin_agapes:
+                tarif = params.tarif_exc_avec_agapes
+                libelle = f"Occupation exceptionnelle avec agapes — {resa.date.strftime('%d/%m/%Y')}"
+                quantite = D('1')
+                unite = 'tenue'
+            else:
+                tarif = params.tarif_exc_sans_agapes
+                libelle = f"Occupation exceptionnelle — {resa.date.strftime('%d/%m/%Y')}"
+                quantite = D('1')
+                unite = 'tenue'
+
+            LigneFacture.objects.create(
+                facture=facture,
+                type_ligne='tenue_exc',
+                libelle=libelle,
+                quantite=quantite,
+                unite=unite,
+                montant_unitaire=tarif,
+                montant_total=(tarif * quantite).quantize(D('0.01')),
+                ordre=ordre,
+                reservation=resa,
+            )
+
+        facture.recalculer_total()
+        messages.success(request, f"Facture ponctuelle créée pour {loge.nom} — {len(resa_ids)} événement(s).")
+        return redirect('administration:finance_facture_detail', pk=facture.pk)
+
+    return render(request, 'administration/finance_nouvelle_ponctuelle.html', {
+        'loges': loges, 'loge': loge, 'resas_dispo': resas_dispo,
+        'saison': saison, 'params': params,
+    })
+
+
+@staff_required
 def finance_facture_paiement(request, pk):
     """Marque une facture comme payée."""
     from .models import Facture
