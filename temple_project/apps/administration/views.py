@@ -10493,11 +10493,23 @@ def campagne_cotisations(request):
         DemandeAccesPortail.objects.filter(statut='validee').values_list('loge_id', flat=True)
     )
 
+    # Précharger les captures pour l'aperçu
+    import base64 as _b64p, os as _osp
+    _scr = '/tmp/claude-0/s/410931955034/scratchpad'
+    captures_preview = []
+    for _fname in ('capture_etape1.png', 'capture_etape2.png'):
+        _path = _osp.join(_scr, _fname)
+        if _osp.exists(_path):
+            with open(_path, 'rb') as _f:
+                _enc = _b64p.b64encode(_f.read()).decode('ascii')
+            captures_preview.append(f'data:image/png;base64,{_enc}')
+
     return render(request, 'administration/campagne_cotisations.html', {
-        'loges_bleues':   loges_bleues,
-        'hauts_grades':   hauts_grades,
-        'tokens_loge_id': tokens_loge_id,
-        'params':         params,
+        'loges_bleues':    loges_bleues,
+        'hauts_grades':    hauts_grades,
+        'tokens_loge_id':  tokens_loge_id,
+        'params':          params,
+        'captures_preview': captures_preview,
     })
 
 

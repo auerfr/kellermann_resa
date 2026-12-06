@@ -216,9 +216,18 @@ Profitez-en également pour vérifier et mettre à jour les coordonnées du repr
               <li>Cliquez sur <strong>« Enregistrer »</strong></li>
             </ol>
 
-            <div style="background:#e8f0e8;border:1px dashed #aaa;padding:10px;text-align:center;font-size:11px;color:#666;margin:10px 0;">
-              [ Capture d'écran du portail si jointe ]
-            </div>
+            {% if captures_preview %}
+              <div style="margin:12px 0;">
+                {% for src in captures_preview %}
+                  <img src="{{ src }}" alt="Capture portail"
+                       style="max-width:100%;border:1px solid #E2E8F0;border-radius:4px;display:block;margin-bottom:6px;">
+                {% endfor %}
+              </div>
+            {% else %}
+              <div style="background:#e8f0e8;border:1px dashed #aaa;padding:10px;text-align:center;font-size:11px;color:#666;margin:10px 0;">
+                [ Capture d'écran du portail si jointe ]
+              </div>
+            {% endif %}
 
             <div style="text-align:center;margin:16px 0;">
               <div style="display:inline-block;background:#0F2137;color:#C8A84B;padding:10px 24px;border-radius:4px;font-weight:bold;">
