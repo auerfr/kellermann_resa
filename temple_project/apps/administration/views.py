@@ -9607,7 +9607,11 @@ def finance_facture_corriger(request, pk):
 
 @staff_required
 def finance_nouvelle_ponctuelle(request):
-    """Crée une facture ponctuelle pour un ou plusieurs événements exceptionnels."""
+    """Crée une facture ponctuelle pour un ou plusieurs événements exceptionnels.
+
+    GET  : affiche toutes les réservations passées non encore facturées, groupées par loge.
+    POST : crée un brouillon pour la loge + réservations sélectionnées.
+    """
     from .models import Facture, LigneFacture
     from decimal import Decimal as D
     from temple_project.apps.reservations.models import Reservation
@@ -9621,45 +9625,43 @@ def finance_nouvelle_ponctuelle(request):
     params = Parametres.get_instance()
     saison = _annee_saison_courante()
     today = datetime.date.today()
+    debut_saison = datetime.date(saison, 9, 1)
+    fin_saison   = datetime.date(saison + 1, 8, 31)
 
-    loges = Loge.objects.filter(actif=True).order_by('nom')
-    loge_id = request.GET.get('loge_id') or request.POST.get('loge_id')
-    loge = None
-    resas_dispo = []
+    # Réservations exceptionnelles/congrès passées cette saison
+    resas_all = Reservation.objects.filter(
+        type_reservation__in=['exceptionnelle', 'congres'],
+        date__lte=today,
+        date__gte=debut_saison,
+        date__lte=fin_saison,
+    ).select_related('loge').order_by('loge__nom', 'date')
 
-    if loge_id:
-        loge = get_object_or_404(Loge, pk=loge_id)
-        debut_saison = datetime.date(saison, 9, 1)
-        fin_saison   = datetime.date(saison + 1, 8, 31)
-        resas_all = Reservation.objects.filter(
-            loge=loge,
-            type_reservation__in=['exceptionnelle', 'congres'],
-            date__lte=today,
-            date__gte=debut_saison,
-        ).filter(date__lte=fin_saison).order_by('date')
-        # Exclure celles déjà dans une facture ponctuelle non annulée
-        resas_facturees_ids = set(
-            LigneFacture.objects.filter(
-                facture__loge=loge,
-                facture__saison=saison,
-                facture__type_facture='ponctuelle',
-                facture__statut__in=['brouillon', 'emise', 'payee'],
-                reservation__isnull=False,
-            ).values_list('reservation_id', flat=True)
-        )
-        resas_dispo = [r for r in resas_all if r.pk not in resas_facturees_ids]
+    # IDs déjà couverts par une facture ponctuelle non annulée
+    resas_facturees_ids = set(
+        LigneFacture.objects.filter(
+            facture__saison=saison,
+            facture__type_facture='ponctuelle',
+            facture__statut__in=['brouillon', 'emise', 'payee'],
+            reservation__isnull=False,
+        ).values_list('reservation_id', flat=True)
+    )
+
+    # Grouper par loge (seulement les non-facturées)
+    from collections import OrderedDict
+    groupes = OrderedDict()
+    for r in resas_all:
+        if r.pk not in resas_facturees_ids:
+            groupes.setdefault(r.loge, []).append(r)
 
     if request.method == 'POST':
-        if not loge:
-            messages.error(request, "Loge non trouvée.")
-            return redirect('administration:finance_nouvelle_ponctuelle')
-
+        loge_id  = request.POST.get('loge_id')
         resa_ids = request.POST.getlist('resa_ids')
-        if not resa_ids:
+        loge = get_object_or_404(Loge, pk=loge_id) if loge_id else None
+
+        if not loge or not resa_ids:
             messages.error(request, "Sélectionnez au moins une réservation.")
             return render(request, 'administration/finance_nouvelle_ponctuelle.html', {
-                'loges': loges, 'loge': loge, 'resas_dispo': resas_dispo,
-                'saison': saison, 'params': params,
+                'groupes': groupes, 'saison': saison, 'params': params,
             })
 
         resas_sel = Reservation.objects.filter(pk__in=resa_ids, loge=loge)
@@ -9711,8 +9713,7 @@ def finance_nouvelle_ponctuelle(request):
         return redirect('administration:finance_facture_detail', pk=facture.pk)
 
     return render(request, 'administration/finance_nouvelle_ponctuelle.html', {
-        'loges': loges, 'loge': loge, 'resas_dispo': resas_dispo,
-        'saison': saison, 'params': params,
+        'groupes': groupes, 'saison': saison, 'params': params,
     })
 
 
