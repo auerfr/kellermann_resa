@@ -10273,6 +10273,25 @@ def campagne_cotisations(request):
         tresorier_nom   = params.tresorier_nom   if params else "Le Trésorier"
         tresorier_titre = params.tresorier_titre if params and params.tresorier_titre else "Trésorier"
 
+        # Textes personnalisables depuis le formulaire
+        subject_tpl    = request.POST.get('sujet', '').strip() or "[Kellermann] Mise à jour de votre effectif — Cotisations 2025-2026"
+        intro_text     = request.POST.get('intro_text', '').strip()
+        conclusion_text = request.POST.get('conclusion_text', '').strip()
+
+        # Capture d'écran optionnelle → data URI
+        capture_html = ''
+        capture_file = request.FILES.get('capture_ecran')
+        if capture_file:
+            import base64
+            mime = capture_file.content_type or 'image/png'
+            b64  = base64.b64encode(capture_file.read()).decode('ascii')
+            capture_html = (
+                f'<div style="margin:16px 0;text-align:center;">'
+                f'<img src="data:{mime};base64,{b64}" alt="Capture portail" '
+                f'style="max-width:100%;border:1px solid #E2E8F0;border-radius:4px;">'
+                f'</div>'
+            )
+
         for loge in loges:
             if not loge.email:
                 nb_sans_email += 1
@@ -10300,16 +10319,33 @@ def campagne_cotisations(request):
                 tarif_ligne  = "85,00 € par membre (loges bleues)"
                 tarif_detail = "Ce tarif correspond approximativement à 20 occupations sur la saison."
 
-            subject = "[Kellermann] Mise à jour de votre effectif — Cotisations 2025-2026"
+            # Intro par défaut si non remplie
+            if not intro_text:
+                intro_text = (
+                    "Dans le cadre de la clôture administrative de la saison 2025-2026, nous vous remercions "
+                    "de bien vouloir mettre à jour l’effectif de votre atelier avant le 31 décembre 2025.\n\n"
+                    "Cette information est indispensable pour le calcul de votre cotisation annuelle, "
+                    "votée en Assemblée Générale du 5 décembre 2025."
+                )
+            if not conclusion_text:
+                conclusion_text = (
+                    "Nous comptons sur votre honnêteté et votre sens fraternel pour nous transmettre "
+                    "un effectif fidèle à la réalité. Ces cotisations nous permettent collectivement "
+                    "de couvrir nos charges de fonctionnement et de maintenir nos temples en bon état "
+                    "pour l’ensemble des ateliers."
+                )
+
+            intro_html = ''.join(
+                f'<p>{para.strip()}</p>' for para in intro_text.split('\n\n') if para.strip()
+            )
+            conclusion_html = ''.join(
+                f'<p style="font-style:italic;color:#374151;font-size:13px;">{para.strip()}</p>'
+                for para in conclusion_text.split('\n\n') if para.strip()
+            )
 
             message_txt = (
-                f"Chère Loge {loge.nom},\n\n"
-                f"Dans le cadre de la clôture administrative de la saison 2025-2026, nous vous remercions "
-                f"de bien vouloir mettre à jour l'effectif de votre atelier avant le 31 décembre 2025.\n\n"
-                f"Cette information est indispensable pour le calcul de votre cotisation annuelle, "
-                f"votée en Assemblée Générale du 5 décembre 2025 :\n\n"
-                f"  • {tarif_ligne}\n"
-                f"  • {tarif_detail}\n\n"
+                f"Mon TCS, ma TCS, représentant(e) de la loge {loge.nom},\n\n"
+                f"{intro_text}\n\n"
                 f"COMMENT METTRE À JOUR VOTRE EFFECTIF ?\n"
                 f"{'─' * 40}\n"
                 f"1. Connectez-vous à votre espace portail via le lien ci-dessous\n"
@@ -10320,18 +10356,19 @@ def campagne_cotisations(request):
                 f"Ce lien est unique à votre loge. Gardez-le précieusement.\n\n"
                 f"OCCUPATIONS EXCEPTIONNELLES\n"
                 f"{'─' * 40}\n"
-                f"Pour les ateliers occupant nos temples à titre exceptionnel (hors calendrier régulier), "
-                f"les tarifs suivants s'appliquent conformément aux décisions de l'AG :\n"
+                f"Pour les ateliers occupant nos temples à titre exceptionnel (hors calendrier régulier) :\n"
                 f"  • Sans agapes : 100 € par tenue\n"
                 f"  • Avec agapes : 200 € par tenue\n\n"
-                f"Nous comptons sur votre honnêteté et votre sens fraternel pour nous transmettre "
-                f"un effectif fidèle à la réalité. Ces cotisations nous permettent collectivement "
-                f"de couvrir nos charges de fonctionnement et de maintenir nos temples en bon état "
-                f"pour l'ensemble des ateliers.\n\n"
+                f"{conclusion_text}\n\n"
                 f"Fraternellement,\n\n"
                 f"{tresorier_nom}\n"
                 f"{tresorier_titre}\n"
-                f"Association François KELLERMANN"
+                f"Association François KELLERMANN\n\n"
+                f"{'─' * 40}\n"
+                f"POUR RAPPEL — tarifs votés en AG du 5 décembre 2026\n"
+                f"  • {tarif_ligne}\n"
+                f"  • {tarif_detail}\n"
+                f"Ces informations nous permettront d'ajuster les tarifs pour les prochaines saisons.\n"
             )
 
             message_html = (
@@ -10340,18 +10377,11 @@ def campagne_cotisations(request):
                 '<h1 style="color:#C8A84B;font-size:18px;margin:0;letter-spacing:.05em;">'
                 'Temples François KELLERMANN</h1>'
                 '<p style="color:#9CA3AF;font-size:12px;margin:4px 0 0;">'
-                'Mise à jour des effectifs — Cotisations 2025-2026</p>'
+                'Mise à jour des effectifs — Cotisations 2026-2027</p>'
                 '</div>'
                 '<div style="background:#ffffff;padding:28px;border:1px solid #e5e7eb;border-top:none;">'
-                f'<p>Chère Loge <strong>{loge.nom}</strong>,</p>'
-                '<p>Dans le cadre de la clôture administrative de la saison 2025-2026, nous vous remercions '
-                'de bien vouloir <strong>mettre à jour votre effectif avant le 31 décembre 2025</strong>.</p>'
-                '<div style="background:#FFF8E7;border-left:4px solid #C8A84B;padding:14px 18px;'
-                'margin:20px 0;border-radius:0 4px 4px 0;">'
-                '<p style="margin:0 0 6px;font-weight:bold;color:#0F2137;">Tarif voté en AG du 5 décembre 2025</p>'
-                f'<p style="margin:0;font-size:15px;"><strong>{tarif_ligne}</strong></p>'
-                f'<p style="margin:4px 0 0;font-size:12px;color:#6B7280;">{tarif_detail}</p>'
-                '</div>'
+                f'<p>Mon TCS, ma TCS, représentant(e) de la loge <strong>{loge.nom}</strong>,</p>'
+                + intro_html +
                 '<h3 style="color:#0F2137;font-size:14px;border-bottom:2px solid #C8A84B;'
                 'padding-bottom:6px;margin-top:24px;">Comment mettre à jour votre effectif&nbsp;?</h3>'
                 '<ol style="padding-left:18px;line-height:1.9;">'
@@ -10360,6 +10390,7 @@ def campagne_cotisations(request):
                 '<li>Renseignez le champ <strong>« Effectif total »</strong> avec le nombre de membres à jour</li>'
                 '<li>Cliquez sur <strong>« Enregistrer »</strong></li>'
                 '</ol>'
+                + capture_html +
                 '<div style="text-align:center;margin:24px 0;">'
                 f'<a href="{portail_url}" style="display:inline-block;background:#0F2137;color:#C8A84B;'
                 'text-decoration:none;padding:12px 28px;border-radius:4px;font-weight:bold;font-size:14px;">'
@@ -10376,15 +10407,22 @@ def campagne_cotisations(request):
                 '<tr><td style="padding:4px 0;color:#374151;">Avec agapes</td>'
                 '<td style="text-align:right;font-weight:bold;color:#0F2137;">200 €/tenue</td></tr>'
                 '</table></div>'
-                '<p style="margin-top:24px;font-style:italic;color:#374151;font-size:13px;'
-                'border-top:1px solid #E2E8F0;padding-top:16px;">'
-                'Nous comptons sur votre honnêteté et votre sens fraternel pour nous transmettre '
-                'un effectif fidèle à la réalité. Ces cotisations nous permettent collectivement '
-                'de couvrir nos charges de fonctionnement et de maintenir nos temples en bon état '
-                'pour l’ensemble des ateliers.</p>'
+                '<div style="border-top:1px solid #E2E8F0;margin-top:24px;padding-top:16px;">'
+                + conclusion_html +
+                '</div>'
                 f'<p style="margin-top:20px;">Fraternellement,<br><br>'
                 f'<strong>{tresorier_nom}</strong><br>'
                 f'<span style="color:#6B7280;">{tresorier_titre} — Association François KELLERMANN</span></p>'
+                '</div>'
+                '<div style="background:#F1F5F9;border:1px solid #e5e7eb;border-top:none;'
+                'padding:16px 28px;">'
+                '<p style="margin:0 0 6px;font-size:11px;font-weight:bold;color:#374151;'
+                'text-transform:uppercase;letter-spacing:.05em;">'
+                'Pour rappel — tarifs votés en AG du 5 décembre 2026</p>'
+                f'<p style="margin:0;font-size:12px;color:#374151;"><strong>{tarif_ligne}</strong></p>'
+                f'<p style="margin:2px 0 0;font-size:11px;color:#6B7280;">{tarif_detail}</p>'
+                '<p style="margin:8px 0 0;font-size:11px;color:#6B7280;font-style:italic;">'
+                'Ces informations nous permettront d’ajuster les tarifs pour les prochaines saisons.</p>'
                 '</div>'
                 '<div style="background:#F1F5F9;padding:12px 28px;border-radius:0 0 6px 6px;'
                 'text-align:center;font-size:11px;color:#9CA3AF;">'
@@ -10393,7 +10431,7 @@ def campagne_cotisations(request):
             )
 
             send_mail_kellermann(
-                subject=subject,
+                subject=subject_tpl,
                 message=message_txt,
                 recipient_list=[loge.email],
                 fail_silently=True,

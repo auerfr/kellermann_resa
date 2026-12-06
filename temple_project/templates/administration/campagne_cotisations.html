@@ -20,7 +20,7 @@
 
   {# ── Colonne gauche : sélection des loges ── #}
   <div class="col-lg-7">
-    <form method="post" id="campagne-form">
+    <form method="post" id="campagne-form" enctype="multipart/form-data">
       {% csrf_token %}
 
       {# Loges bleues #}
@@ -137,6 +137,45 @@
         </div>
       </div>
 
+      {# ── Personnalisation du message ── #}
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header" style="background:#0F2137;color:#C8A84B;font-size:12px;letter-spacing:.08em;text-transform:uppercase;">
+          ✏️ Personnaliser le message
+        </div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold small">Sujet</label>
+            <input type="text" name="sujet" class="form-control form-control-sm"
+                   value="[Kellermann] Mise à jour de votre effectif — Cotisations 2025-2026">
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold small">
+              Paragraphe d'introduction
+              <span class="text-muted fw-normal">(avant le bloc tarifs)</span>
+            </label>
+            <textarea name="intro_text" class="form-control form-control-sm" rows="4">Nous vous remercions de bien vouloir mettre à jour l'effectif de votre atelier avant le 31 décembre 2026. Cette information nous permettra d'établir votre cotisation annuelle pour la saison en cours.</textarea>
+          </div>
+          <div class="mb-2">
+            <label class="form-label fw-semibold small">
+              Message de clôture
+              <span class="text-muted fw-normal">(après les tarifs exceptionnels, avant la signature)</span>
+            </label>
+            <textarea name="conclusion_text" class="form-control form-control-sm" rows="3">Nous comptons sur votre honnêteté et votre sens fraternel pour nous transmettre un effectif fidèle à la réalité. Ces cotisations nous permettent collectivement de couvrir nos charges de fonctionnement et de maintenir nos temples en bon état pour l'ensemble des ateliers.</textarea>
+          </div>
+          <div class="mb-2 mt-3">
+            <label class="form-label fw-semibold small">
+              Capture d'écran
+              <span class="text-muted fw-normal">(optionnel — insérée juste après les étapes, pour montrer où saisir l'effectif dans le portail)</span>
+            </label>
+            <input type="file" name="capture_ecran" class="form-control form-control-sm"
+                   accept="image/png,image/jpeg,image/gif,image/webp">
+          </div>
+          <div class="form-text">
+            Les blocs <em>tarifs</em>, <em>accès portail</em> et <em>tarifs exceptionnels</em> sont générés automatiquement et personnalisés par loge.
+          </div>
+        </div>
+      </div>
+
       <div class="d-flex gap-3 align-items-center">
         <button type="submit" class="btn btn-success px-4 fw-semibold"
                 onclick="return confirm('Envoyer l\'email de campagne cotisations aux ateliers sélectionnés ?')">
@@ -162,17 +201,10 @@
           </div>
 
           <div style="border:1px solid #e5e7eb;border-top:none;padding:20px;">
-            <p>Chère Loge <strong>[Nom de la loge]</strong>,</p>
-            <p>Dans le cadre de la clôture administrative de la saison 2025-2026, nous vous remercions
-            de bien vouloir <strong>mettre à jour votre effectif avant le 31 décembre 2025</strong>.</p>
-
-            <div style="background:#FFF8E7;border-left:4px solid #C8A84B;padding:12px 16px;margin:16px 0;">
-              <div style="font-weight:bold;color:#0F2137;margin-bottom:4px;">Tarif voté en AG du 5 décembre 2025</div>
-              <div><strong>Loges bleues : 85,00 € par membre</strong></div>
-              <div style="color:#6B7280;font-size:11px;">≈ 20 occupations sur la saison</div>
-              <div style="margin-top:6px;"><strong>Hauts grades : 22,80 € par membre</strong></div>
-              <div style="color:#6B7280;font-size:11px;">≈ 10 occupations sur la saison</div>
-            </div>
+            <p>Mon TCS, ma TCS, représentant(e) de la loge <strong>[Nom de la loge]</strong>,</p>
+            <p>Nous vous remercions de bien vouloir mettre à jour l'effectif de votre atelier
+            avant le <strong>31 décembre 2026</strong>. Cette information nous permettra d'établir
+            votre cotisation annuelle pour la saison en cours.</p>
 
             <div style="font-weight:bold;border-bottom:2px solid #C8A84B;padding-bottom:4px;margin:16px 0 10px;">
               Comment mettre à jour votre effectif ?
@@ -215,6 +247,15 @@
             {% endif %}
           </div>
 
+          <div style="background:#F1F5F9;border:1px solid #e5e7eb;border-top:none;padding:14px 20px;">
+            <div style="font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:.05em;color:#374151;margin-bottom:4px;">
+              Pour rappel — tarifs votés en AG du 5 décembre 2026
+            </div>
+            <div style="font-size:12px;color:#374151;">Loges bleues : <strong>85,00 €/membre</strong> &nbsp;|&nbsp; Hauts grades : <strong>22,80 €/membre</strong></div>
+            <div style="font-size:11px;color:#9CA3AF;font-style:italic;margin-top:4px;">
+              Ces informations nous permettront d'ajuster les tarifs pour les prochaines saisons.
+            </div>
+          </div>
           <div style="background:#F1F5F9;padding:10px 20px;text-align:center;font-size:10px;color:#9CA3AF;border-radius:0 0 4px 4px;">
             Association François KELLERMANN — 9 bis, rue Devilly — 57070 METZ
           </div>
