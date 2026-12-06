@@ -119,6 +119,9 @@ def _exceptionnelle_facturable(date_):
 
 def _reservation_facturable(resa, params):
     """Détermine si une réservation est facturable selon toutes les règles."""
+    # Marquée explicitement non-facturable lors de la validation
+    if not getattr(resa, 'facturable', True):
+        return False
     # Jamais les réservations récurrentes (générées par une règle)
     if resa.regle_source_id:
         return False
@@ -202,6 +205,9 @@ def valider_reservation(request, pk):
             type_corrige = request.POST.get('type_reservation', '').strip()
             if type_corrige in ('reguliere', 'exceptionnelle', 'congres'):
                 resa.type_reservation = type_corrige
+            # Case "Ne pas facturer" (exceptionnelle/congrès uniquement)
+            if resa.type_reservation in ('exceptionnelle', 'congres'):
+                resa.facturable = request.POST.get('facturable') == 'on'
             # Fige le tarif en vigueur au moment de la validation
             resa.tarif = tarif_reservation(resa)
         resa.save()
@@ -9628,9 +9634,10 @@ def finance_nouvelle_ponctuelle(request):
     debut_saison = datetime.date(saison, 9, 1)
     fin_saison   = datetime.date(saison + 1, 8, 31)
 
-    # Réservations exceptionnelles/congrès passées cette saison
+    # Réservations exceptionnelles/congrès passées cette saison, à facturer
     resas_all = Reservation.objects.filter(
         type_reservation__in=['exceptionnelle', 'congres'],
+        facturable=True,
         date__lte=today,
         date__gte=debut_saison,
         date__lte=fin_saison,

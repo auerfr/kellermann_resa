@@ -208,6 +208,10 @@ class Reservation(models.Model):
     email_demandeur  = models.EmailField()
     commentaire      = models.TextField(blank=True)
     tarif            = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
+    facturable       = models.BooleanField(
+        default=True,
+        help_text="Décocher si cette occupation ne doit pas être facturée (accord préalable, tenue funèbre gratuite…)",
+    )
     regle_source     = models.ForeignKey(
         RegleRecurrence, null=True, blank=True, on_delete=models.SET_NULL
     )
