@@ -86,13 +86,15 @@
             <td class="text-end pe-3">
               {# Annuler la réservation si elle n'a pas eu lieu #}
               <form method="post" action="{% url 'administration:annuler_tenue' %}"
-                    style="display:inline;"
-                    onsubmit="return confirm('Supprimer cette réservation du {{ r.date|date:\"d/m/Y\" }} pour {{ loge.nom }} ?\n\nCette action est irréversible.')">
+                    style="display:inline;">
                 {% csrf_token %}
                 <input type="hidden" name="resa_id" value="{{ r.pk }}">
                 <input type="hidden" name="next" value="{% url 'administration:finance_nouvelle_ponctuelle' %}">
                 <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2"
-                        style="font-size:11px;" title="Supprimer cette réservation (événement annulé / erreur)">
+                        style="font-size:11px;"
+                        data-date="{{ r.date|date:'d/m/Y' }}"
+                        data-loge="{{ loge.nom }}"
+                        onclick="return confirm('Supprimer la réservation du ' + this.dataset.date + ' pour ' + this.dataset.loge + ' ?\n\nCette action est irréversible.')">
                   🗑 Annuler
                 </button>
               </form>

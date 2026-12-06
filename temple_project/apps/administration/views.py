@@ -9015,7 +9015,7 @@ def finance_generer_brouillons(request):
             continue
 
         facture, created = Facture.objects.get_or_create(
-            loge=loge, saison=saison,
+            loge=loge, saison=saison, type_facture='annuelle',
             defaults={'statut': 'brouillon'}
         )
         if facture.statut not in ('brouillon',):
