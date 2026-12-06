@@ -225,19 +225,26 @@
       </div>
       <div class="collapse" id="bloc-infos-loge">
         <div class="card-body">
-          <p class="text-muted small">Tenez à jour les coordonnées, le contact, les effectifs et le rite de votre loge.</p>
+          <p class="text-muted small">Tenez à jour les coordonnées, les effectifs et le rite de votre loge.</p>
           <form method="post">
             {% csrf_token %}
             <input type="hidden" name="action" value="modifier_infos">
 
             <div class="row g-3">
+
+              {{-- ── Représentant officiel ── --}}
+              <div class="col-12">
+                <div class="fw-semibold small text-uppercase" style="color:#0F2137;letter-spacing:.05em;border-bottom:2px solid #C8A84B;padding-bottom:4px;">
+                  👤 Représentant officiel (Vénérable / Président)
+                </div>
+              </div>
               <div class="col-md-6">
-                <label class="form-label fw-semibold">Nom du contact / vénérable</label>
+                <label class="form-label fw-semibold">Nom</label>
                 <input type="text" name="nom_contact" maxlength="200" class="form-control"
                        value="{{ loge.nom_contact }}">
               </div>
               <div class="col-md-6">
-                <label class="form-label fw-semibold">Email de contact</label>
+                <label class="form-label fw-semibold">Email</label>
                 <input type="email" name="email" maxlength="254" class="form-control"
                        value="{{ loge.email }}">
               </div>
@@ -245,6 +252,36 @@
                 <label class="form-label fw-semibold">Téléphone</label>
                 <input type="text" name="telephone" maxlength="30" class="form-control"
                        value="{{ loge.telephone }}">
+              </div>
+
+              {{-- ── Contact réservations ── --}}
+              <div class="col-12 mt-2">
+                <div class="fw-semibold small text-uppercase" style="color:#0F2137;letter-spacing:.05em;border-bottom:2px solid #C8A84B;padding-bottom:4px;">
+                  📅 Contact réservations / portail
+                </div>
+                <p class="text-muted small mt-1 mb-0">Personne qui gère les réservations. C'est à cette adresse que seront envoyés les liens portail et les communications opérationnelles. Laisser vide si identique au représentant officiel.</p>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Nom</label>
+                <input type="text" name="nom_reservations" maxlength="200" class="form-control"
+                       value="{{ loge.nom_reservations }}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Email</label>
+                <input type="email" name="email_reservations" maxlength="254" class="form-control"
+                       value="{{ loge.email_reservations }}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Téléphone</label>
+                <input type="text" name="telephone_reservations" maxlength="30" class="form-control"
+                       value="{{ loge.telephone_reservations }}">
+              </div>
+
+              {{-- ── Rite & effectifs ── --}}
+              <div class="col-12 mt-2">
+                <div class="fw-semibold small text-uppercase" style="color:#0F2137;letter-spacing:.05em;border-bottom:2px solid #C8A84B;padding-bottom:4px;">
+                  📊 Rite &amp; effectifs
+                </div>
               </div>
               <div class="col-md-6">
                 <label class="form-label fw-semibold">Rite</label>
@@ -255,7 +292,7 @@
                   {% endfor %}
                 </select>
               </div>
-              <div class="col-md-12">
+              <div class="col-md-6">
                 <label class="form-label fw-semibold">Précision sur le rite (optionnel)</label>
                 <input type="text" name="rite_precision" maxlength="200" class="form-control"
                        value="{{ loge.rite_precision }}">

@@ -99,8 +99,11 @@ Profitez-en également pour vérifier et mettre à jour les coordonnées du repr
                   {% endif %}
                 </td>
                 <td class="text-muted small">
-                  {% if loge.email %}
-                    <span class="text-success">✓</span> {{ loge.email }}
+                  {% if loge.email_operationnel %}
+                    <span class="text-success">✓</span> {{ loge.email_operationnel }}
+                    {% if loge.email_reservations %}
+                      <span class="badge bg-info text-dark ms-1" style="font-size:9px;">Contact résas</span>
+                    {% endif %}
                   {% else %}
                     <span class="text-danger">✗ pas d'email</span>
                   {% endif %}
@@ -152,8 +155,11 @@ Profitez-en également pour vérifier et mettre à jour les coordonnées du repr
                   {% endif %}
                 </td>
                 <td class="text-muted small">
-                  {% if loge.email %}
-                    <span class="text-success">✓</span> {{ loge.email }}
+                  {% if loge.email_operationnel %}
+                    <span class="text-success">✓</span> {{ loge.email_operationnel }}
+                    {% if loge.email_reservations %}
+                      <span class="badge bg-info text-dark ms-1" style="font-size:9px;">Contact résas</span>
+                    {% endif %}
                   {% else %}
                     <span class="text-danger">✗ pas d'email</span>
                   {% endif %}

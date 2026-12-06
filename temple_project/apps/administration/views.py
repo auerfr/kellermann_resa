@@ -1798,7 +1798,8 @@ def _fusionner_loges(garder, suppr, appliquer):
     with transaction.atomic():
         _collecte(True)
         # Complète les coordonnées manquantes de la loge conservée
-        for champ in ('email', 'telephone', 'nom_contact', 'rite', 'rite_precision', 'association'):
+        for champ in ('email', 'telephone', 'nom_contact', 'rite', 'rite_precision', 'association',
+                      'email_reservations', 'telephone_reservations', 'nom_reservations'):
             if not getattr(garder, champ, '') and getattr(suppr, champ, ''):
                 setattr(garder, champ, getattr(suppr, champ))
         garder.save()
@@ -10302,7 +10303,8 @@ def campagne_cotisations(request):
                 capture_html = '<div style="margin:16px 0;">' + '<div style="margin-bottom:8px;">'.join(_imgs) + '</div>'
 
         for loge in loges:
-            if not loge.email:
+            email_dest = loge.email_operationnel
+            if not email_dest:
                 nb_sans_email += 1
                 continue
 
@@ -10313,8 +10315,8 @@ def campagne_cotisations(request):
             if not demande:
                 demande = DemandeAccesPortail.objects.create(
                     loge=loge,
-                    nom_venerable=loge.nom_contact or loge.nom,
-                    email=loge.email,
+                    nom_venerable=loge.nom_contact_operationnel or loge.nom,
+                    email=email_dest,
                     statut='validee',
                 )
                 nb_token_cree += 1
@@ -10453,14 +10455,14 @@ def campagne_cotisations(request):
             send_mail_kellermann(
                 subject=subject_tpl,
                 message=message_txt,
-                recipient_list=[loge.email],
+                recipient_list=[email_dest],
                 fail_silently=True,
                 html_message=message_html,
             )
             from .models import CampagneEnvoi
             CampagneEnvoi.objects.create(
                 loge=loge,
-                email_dest=loge.email,
+                email_dest=email_dest,
                 sujet=subject_tpl,
             )
             nb_ok += 1

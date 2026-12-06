@@ -1169,10 +1169,13 @@ def portail_loge(request, token):
         if not loge:
             messages.error(request, "Aucune loge n'est associée à ce portail.")
             return redirect('reservations:portail_loge', token=token)
-        loge.nom_contact    = request.POST.get('nom_contact', '').strip()
-        loge.email          = request.POST.get('email', '').strip()
-        loge.telephone      = request.POST.get('telephone', '').strip()
-        loge.rite_precision = request.POST.get('rite_precision', '').strip()
+        loge.nom_contact           = request.POST.get('nom_contact', '').strip()
+        loge.email                 = request.POST.get('email', '').strip()
+        loge.telephone             = request.POST.get('telephone', '').strip()
+        loge.nom_reservations      = request.POST.get('nom_reservations', '').strip()
+        loge.email_reservations    = request.POST.get('email_reservations', '').strip()
+        loge.telephone_reservations = request.POST.get('telephone_reservations', '').strip()
+        loge.rite_precision        = request.POST.get('rite_precision', '').strip()
         rite = request.POST.get('rite', '')
         if rite in dict(Loge.RITE_CHOICES):
             loge.rite = rite
