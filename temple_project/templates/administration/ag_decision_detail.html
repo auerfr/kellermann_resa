@@ -2,8 +2,6 @@
 {% block title %}Décision AG — {{ decision.date_ag|date:"d/m/Y" }}{% endblock %}
 {% block content %}
 
-{% load humanize %}
-
 <div class="d-flex align-items-start justify-content-between flex-wrap gap-3 mb-4">
   <div>
     <h1 class="h3 mb-1" style="color:#0F2137;">{{ decision.libelle_resolution|truncatechars:80 }}</h1>

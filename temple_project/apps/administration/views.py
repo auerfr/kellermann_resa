@@ -10323,14 +10323,34 @@ def campagne_cotisations(request):
 
             portail_url = request.build_absolute_uri(f"/reservations/portail/{demande.token}/")
 
-            if loge.type_loge == 'haut_grade':
-                tarif_ligne   = "22,80 € par membre (hauts grades)"
-                tarif_detail  = "Ce tarif correspond approximativement à 10 occupations sur la saison."
-                type_label    = "du haut grade"
+            # Tarifs lus depuis Parametres (mis à jour lors de l'activation d'un schéma AG)
+            t_lb  = float(params.tarif_membre_loge)   if params and params.tarif_membre_loge  else 85.0
+            t_hg  = float(params.tarif_membre_hg)     if params and params.tarif_membre_hg    else 22.8
+            t_exc = float(params.tarif_exc_sans_agapes) if params and params.tarif_exc_sans_agapes else 100.0
+            t_ag  = float(params.tarif_exc_avec_agapes) if params and params.tarif_exc_avec_agapes else 200.0
+
+            # Date AG de la dernière décision votée
+            derniere_ag = DecisionAG.objects.filter(statut='votee').order_by('-date_ag').first()
+            if derniere_ag:
+                ag_date_str = derniere_ag.date_ag.strftime('%-d %B %Y').lower()
+                ag_date_str = ag_date_str[0].upper() + ag_date_str[1:]
+            elif params and params.tarif_date_effet:
+                ag_date_str = params.tarif_date_effet.strftime('%-d %B %Y')
             else:
-                tarif_ligne   = "85,00 € par membre (loges bleues)"
-                tarif_detail  = "Ce tarif correspond approximativement à 20 occupations sur la saison."
-                type_label    = "de la loge"
+                ag_date_str = "5 décembre 2026"
+
+            def _fmt(v):
+                s = f"{v:.2f}".replace('.', ',')
+                return s.rstrip('0').rstrip(',') if ',' in s else s
+
+            if loge.type_loge == 'haut_grade':
+                tarif_ligne  = f"{_fmt(t_hg)} € par membre (hauts grades)"
+                tarif_detail = "Ce tarif correspond approximativement à 10 occupations sur la saison."
+                type_label   = "du haut grade"
+            else:
+                tarif_ligne  = f"{_fmt(t_lb)} € par membre (loges bleues)"
+                tarif_detail = "Ce tarif correspond approximativement à 20 occupations sur la saison."
+                type_label   = "de la loge"
 
             salutation = f"Mon T:.C:.F:., ma T:.C:.S:., représentant(e) {type_label} {loge.nom},"
 
@@ -10386,11 +10406,11 @@ def campagne_cotisations(request):
                 f"Association des utilisateurs Kellermann\n"
                 f"Pour tout contact : utilisez l'onglet « Contact » du site.\n\n"
                 f"{'─' * 40}\n"
-                f"POUR RAPPEL — tarifs votés en AG du 5 décembre 2026\n"
+                f"POUR RAPPEL — tarifs votés en AG du {ag_date_str}\n"
                 f"  • {tarif_ligne}\n"
                 f"  • {tarif_detail}\n"
-                f"  • Occupation exceptionnelle sans agapes : 100 € par tenue\n"
-                f"  • Occupation exceptionnelle avec agapes : 200 € par tenue\n"
+                f"  • Occupation exceptionnelle sans agapes : {_fmt(t_exc)} € par tenue\n"
+                f"  • Occupation exceptionnelle avec agapes : {_fmt(t_ag)} € par tenue\n"
                 f"Ces informations nous permettront d'ajuster les tarifs pour les prochaines saisons.\n"
             )
 
@@ -10445,11 +10465,11 @@ def campagne_cotisations(request):
                 'padding:16px 28px;">'
                 '<p style="margin:0 0 6px;font-size:11px;font-weight:bold;color:#374151;'
                 'text-transform:uppercase;letter-spacing:.05em;">'
-                'Pour rappel — tarifs votés en AG du 5 décembre 2026</p>'
+                f'Pour rappel — tarifs votés en AG du {ag_date_str}</p>'
                 f'<p style="margin:0;font-size:12px;color:#374151;"><strong>{tarif_ligne}</strong></p>'
                 f'<p style="margin:2px 0 4px;font-size:11px;color:#6B7280;">{tarif_detail}</p>'
-                '<p style="margin:4px 0 0;font-size:12px;color:#374151;">'
-                'Occupation exceptionnelle : <strong>100 € sans agapes</strong> / <strong>200 € avec agapes</strong></p>'
+                f'<p style="margin:4px 0 0;font-size:12px;color:#374151;">'
+                f'Occupations exceptionnelles : <strong>{_fmt(t_exc)} € sans agapes</strong> / <strong>{_fmt(t_ag)} € avec agapes</strong></p>'
                 '<p style="margin:8px 0 0;font-size:11px;color:#9CA3AF;font-style:italic;">'
                 "Ces informations nous permettront d’ajuster les tarifs pour les prochaines saisons.</p>"
                 '</div>'
