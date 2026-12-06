@@ -10374,6 +10374,11 @@ def campagne_cotisations(request):
                 f"3. Renseignez le champ « Effectif total » avec le nombre de membres à jour\n"
                 f"4. Cliquez sur « Enregistrer »\n\n"
                 f"Votre lien d'accès personnel :\n{portail_url}\n\n"
+                f"MOT DE PASSE DU SITE\n"
+                f"{'─' * 40}\n"
+                f"Le mot de passe d'accès au site est actuellement : KELLERMANN2026\n"
+                f"Il reste valable jusqu'au 31 décembre 2026.\n"
+                f"Un nouveau mot de passe sera communique par ce meme canal a partir du 1er janvier 2027.\n\n"
                 f"{conclusion_text}\n\n"
                 f"Fraternellement,\n\n"
                 f"{tresorier_nom}\n"
@@ -10413,6 +10418,18 @@ def campagne_cotisations(request):
                 'text-decoration:none;padding:12px 28px;border-radius:4px;font-weight:bold;font-size:14px;">'
                 'Accéder à votre espace portail</a>'
                 f'<p style="font-size:11px;color:#9CA3AF;margin:8px 0 0;">{portail_url}</p>'
+                '</div>'
+                '<div style="background:#FFF8E7;border:1px solid #C8A84B;border-radius:4px;'
+                'padding:14px 18px;margin:20px 0;">'
+                '<p style="margin:0 0 6px;font-size:12px;font-weight:bold;color:#0F2137;">'
+                '🔑 Mot de passe du site</p>'
+                '<p style="margin:0;font-size:13px;color:#374151;">'
+                'Le mot de passe d\'accès au site est actuellement : '
+                '<strong style="font-size:15px;letter-spacing:.05em;">KELLERMANN2026</strong></p>'
+                '<p style="margin:6px 0 0;font-size:12px;color:#6B7280;">'
+                'Il reste valable jusqu\'au <strong>31 décembre 2026</strong>. '
+                'Un nouveau mot de passe vous sera communiqué par ce même canal à partir du 1<sup>er</sup> janvier 2027.'
+                '</p>'
                 '</div>'
                 '<div style="border-top:1px solid #E2E8F0;margin-top:24px;padding-top:16px;">'
                 + conclusion_html +
