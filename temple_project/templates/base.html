@@ -496,6 +496,7 @@
                           <span>📨 Messagerie</span>
                           {% if nb_messages_nouveaux %}<span class="badge rounded-pill" style="background:#2563EB;">{{ nb_messages_nouveaux }}</span>{% endif %}
                         </a></li>
+                        <li><a class="dropdown-item" href="{% url 'administration:campagne_cotisations' %}">📢 Campagne cotisations</a></li>
                         <li><a class="dropdown-item" href="{% url 'administration:faq_liste' %}">❓ Gestion FAQ</a></li>
                         <li><a class="dropdown-item" href="/admin/">📊 Tableau de bord</a></li>
                         <li><hr class="dropdown-divider"></li>

@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+{% block title %}Campagne cotisations{% endblock %}
+{% block content %}
+
+<div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+  <div>
+    <h1 class="h3 mb-1" style="color:#0F2137;">📧 Campagne cotisations 2025-2026</h1>
+    <p class="text-muted small mb-0">Sélectionnez les ateliers destinataires puis envoyez l'email personnalisé.</p>
+  </div>
+  <a href="{% url 'administration:messagerie' %}" class="btn btn-outline-secondary btn-sm">← Messagerie</a>
+</div>
+
+{% if messages %}
+  {% for msg in messages %}
+  <div class="alert alert-{% if msg.tags == 'error' %}danger{% else %}{{ msg.tags }}{% endif %} py-2">{{ msg }}</div>
+  {% endfor %}
+{% endif %}
+
+<div class="row g-4">
+
+  {# ── Colonne gauche : sélection des loges ── #}
+  <div class="col-lg-7">
+    <form method="post" id="campagne-form">
+      {% csrf_token %}
+
+      {# Loges bleues #}
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center"
+             style="background:#0F2137;color:#C8A84B;">
+          <span style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;">
+            Loges bleues
+          </span>
+          <span class="badge" style="background:#C8A84B;color:#0F2137;">
+            {{ loges_bleues|length }}
+          </span>
+        </div>
+        <div class="card-body p-0">
+          <div class="p-2 border-bottom d-flex gap-3">
+            <button type="button" class="btn btn-link btn-sm py-0 text-decoration-none"
+                    onclick="toggleGroup('bleue', true)">Tout sélectionner</button>
+            <button type="button" class="btn btn-link btn-sm py-0 text-decoration-none text-secondary"
+                    onclick="toggleGroup('bleue', false)">Tout désélectionner</button>
+          </div>
+          <table class="table table-hover align-middle mb-0" style="font-size:13px;">
+            <tbody>
+              {% for loge in loges_bleues %}
+              <tr>
+                <td class="ps-3" style="width:36px;">
+                  <input type="checkbox" name="loge_pks" value="{{ loge.pk }}"
+                         class="form-check-input loge-bleue"
+                         {% if loge.membre_association %}checked{% endif %}>
+                </td>
+                <td>
+                  <span class="fw-semibold">{{ loge.nom }}</span>
+                  {% if loge.abreviation %}<span class="text-muted ms-1 small">({{ loge.abreviation }})</span>{% endif %}
+                  {% if not loge.membre_association %}
+                    <span class="badge bg-warning text-dark ms-2" style="font-size:10px;">Occ. occasionnel</span>
+                  {% endif %}
+                </td>
+                <td class="text-muted small">
+                  {% if loge.email %}
+                    <span class="text-success">✓</span> {{ loge.email }}
+                  {% else %}
+                    <span class="text-danger">✗ pas d'email</span>
+                  {% endif %}
+                </td>
+                <td class="pe-3 text-end">
+                  {% if loge.pk in tokens_loge_id %}
+                    <span class="badge bg-success" style="font-size:10px;">Portail ✓</span>
+                  {% else %}
+                    <span class="badge bg-secondary" style="font-size:10px;">Portail —</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="4" class="text-center text-muted py-3">Aucune loge bleue active.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {# Hauts grades #}
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center"
+             style="background:#1e3a5f;color:#C8A84B;">
+          <span style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;">
+            Hauts grades
+          </span>
+          <span class="badge" style="background:#C8A84B;color:#0F2137;">
+            {{ hauts_grades|length }}
+          </span>
+        </div>
+        <div class="card-body p-0">
+          <div class="p-2 border-bottom d-flex gap-3">
+            <button type="button" class="btn btn-link btn-sm py-0 text-decoration-none"
+                    onclick="toggleGroup('hg', true)">Tout sélectionner</button>
+            <button type="button" class="btn btn-link btn-sm py-0 text-decoration-none text-secondary"
+                    onclick="toggleGroup('hg', false)">Tout désélectionner</button>
+          </div>
+          <table class="table table-hover align-middle mb-0" style="font-size:13px;">
+            <tbody>
+              {% for loge in hauts_grades %}
+              <tr>
+                <td class="ps-3" style="width:36px;">
+                  <input type="checkbox" name="loge_pks" value="{{ loge.pk }}"
+                         class="form-check-input loge-hg"
+                         {% if loge.membre_association %}checked{% endif %}>
+                </td>
+                <td>
+                  <span class="fw-semibold">{{ loge.nom }}</span>
+                  {% if loge.abreviation %}<span class="text-muted ms-1 small">({{ loge.abreviation }})</span>{% endif %}
+                  {% if not loge.membre_association %}
+                    <span class="badge bg-warning text-dark ms-2" style="font-size:10px;">Occ. occasionnel</span>
+                  {% endif %}
+                </td>
+                <td class="text-muted small">
+                  {% if loge.email %}
+                    <span class="text-success">✓</span> {{ loge.email }}
+                  {% else %}
+                    <span class="text-danger">✗ pas d'email</span>
+                  {% endif %}
+                </td>
+                <td class="pe-3 text-end">
+                  {% if loge.pk in tokens_loge_id %}
+                    <span class="badge bg-success" style="font-size:10px;">Portail ✓</span>
+                  {% else %}
+                    <span class="badge bg-secondary" style="font-size:10px;">Portail —</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="4" class="text-center text-muted py-3">Aucun haut grade actif.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="d-flex gap-3 align-items-center">
+        <button type="submit" class="btn btn-success px-4 fw-semibold"
+                onclick="return confirm('Envoyer l\'email de campagne cotisations aux ateliers sélectionnés ?')">
+          📨 Envoyer la campagne
+        </button>
+        <span class="text-muted small" id="selection-count"></span>
+      </div>
+    </form>
+  </div>
+
+  {# ── Colonne droite : aperçu de l'email ── #}
+  <div class="col-lg-5">
+    <div class="card border-0 shadow-sm sticky-top" style="top:1rem;">
+      <div class="card-header" style="background:#0F2137;color:#C8A84B;font-size:12px;letter-spacing:.08em;text-transform:uppercase;">
+        Aperçu de l'email
+      </div>
+      <div class="card-body p-0" style="max-height:calc(100vh - 200px);overflow-y:auto;">
+        <div style="font-family:Arial,Helvetica,sans-serif;font-size:13px;padding:20px;color:#1a1a2e;">
+
+          <div style="background:#0F2137;padding:14px 20px;border-radius:4px 4px 0 0;">
+            <div style="color:#C8A84B;font-weight:bold;">Temples François KELLERMANN</div>
+            <div style="color:#9CA3AF;font-size:11px;">Mise à jour des effectifs — Cotisations 2025-2026</div>
+          </div>
+
+          <div style="border:1px solid #e5e7eb;border-top:none;padding:20px;">
+            <p>Chère Loge <strong>[Nom de la loge]</strong>,</p>
+            <p>Dans le cadre de la clôture administrative de la saison 2025-2026, nous vous remercions
+            de bien vouloir <strong>mettre à jour votre effectif avant le 31 décembre 2025</strong>.</p>
+
+            <div style="background:#FFF8E7;border-left:4px solid #C8A84B;padding:12px 16px;margin:16px 0;">
+              <div style="font-weight:bold;color:#0F2137;margin-bottom:4px;">Tarif voté en AG du 5 décembre 2025</div>
+              <div><strong>Loges bleues : 85,00 € par membre</strong></div>
+              <div style="color:#6B7280;font-size:11px;">≈ 20 occupations sur la saison</div>
+              <div style="margin-top:6px;"><strong>Hauts grades : 22,80 € par membre</strong></div>
+              <div style="color:#6B7280;font-size:11px;">≈ 10 occupations sur la saison</div>
+            </div>
+
+            <div style="font-weight:bold;border-bottom:2px solid #C8A84B;padding-bottom:4px;margin:16px 0 10px;">
+              Comment mettre à jour votre effectif ?
+            </div>
+            <ol style="padding-left:16px;line-height:1.9;">
+              <li>Connectez-vous via votre lien portail personnel</li>
+              <li>Allez dans <strong>« Ma loge »</strong> → <strong>« Informations »</strong></li>
+              <li>Renseignez <strong>« Effectif total »</strong></li>
+              <li>Cliquez sur <strong>« Enregistrer »</strong></li>
+            </ol>
+
+            <div style="text-align:center;margin:16px 0;">
+              <div style="display:inline-block;background:#0F2137;color:#C8A84B;padding:10px 24px;border-radius:4px;font-weight:bold;">
+                Accéder à votre espace portail
+              </div>
+              <div style="font-size:10px;color:#9CA3AF;margin-top:4px;">[lien unique et personnel]</div>
+            </div>
+
+            <div style="background:#F8FAFC;border:1px solid #E2E8F0;padding:12px 16px;border-radius:4px;margin-top:16px;">
+              <div style="font-weight:bold;margin-bottom:6px;font-size:12px;">Occupations exceptionnelles</div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+                <span>Sans agapes</span><strong>100 €/tenue</strong>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;">
+                <span>Avec agapes</span><strong>200 €/tenue</strong>
+              </div>
+            </div>
+
+            <p style="font-style:italic;color:#374151;font-size:12px;margin-top:16px;">
+              Nous comptons sur votre honnêteté et votre sens fraternel pour nous transmettre
+              un effectif fidèle à la réalité…
+            </p>
+
+            {% if params %}
+            <p style="margin-top:14px;font-size:12px;">
+              Fraternellement,<br>
+              <strong>{{ params.tresorier_nom }}</strong><br>
+              <span style="color:#6B7280;">{{ params.tresorier_titre }} — Association François KELLERMANN</span>
+            </p>
+            {% endif %}
+          </div>
+
+          <div style="background:#F1F5F9;padding:10px 20px;text-align:center;font-size:10px;color:#9CA3AF;border-radius:0 0 4px 4px;">
+            Association François KELLERMANN — 9 bis, rue Devilly — 57070 METZ
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# Légende #}
+    <div class="card border-0 shadow-sm mt-3">
+      <div class="card-body py-2 px-3">
+        <div class="d-flex flex-wrap gap-3 small text-muted">
+          <div><span class="badge bg-warning text-dark">Occ. occasionnel</span> Non membre — pré-décoché</div>
+          <div><span class="badge bg-success">Portail ✓</span> Accès portail existant</div>
+          <div><span class="badge bg-secondary">Portail —</span> Accès créé automatiquement à l'envoi</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+function toggleGroup(cls, checked) {
+  document.querySelectorAll('.loge-' + cls).forEach(cb => cb.checked = checked);
+  updateCount();
+}
+function updateCount() {
+  var n = document.querySelectorAll('input[name="loge_pks"]:checked').length;
+  document.getElementById('selection-count').textContent = n + ' atelier(s) sélectionné(s)';
+}
+document.querySelectorAll('input[name="loge_pks"]').forEach(cb => {
+  cb.addEventListener('change', updateCount);
+});
+updateCount();
+</script>
+
+{% endblock %}

@@ -10253,3 +10253,179 @@ def ag_activer_schema(request, pk):
     )
     from django.urls import reverse as _rev
     return redirect(_rev('administration:ag_decision_detail', args=[pk]))
+
+
+# ── Campagne cotisations ───────────────────────────────────────────────────────
+
+@staff_required
+def campagne_cotisations(request):
+    """Envoi personnalisé d'emails de campagne cotisations à une sélection de loges."""
+    params = Parametres.get_instance()
+
+    if request.method == 'POST':
+        pks_selectionnes = [int(x) for x in request.POST.getlist('loge_pks') if x.isdigit()]
+        if not pks_selectionnes:
+            messages.warning(request, "Aucune loge sélectionnée.")
+            return redirect('administration:campagne_cotisations')
+
+        loges = Loge.objects.filter(pk__in=pks_selectionnes, actif=True).order_by('type_loge', 'nom')
+        nb_ok = nb_sans_email = nb_token_cree = 0
+        tresorier_nom   = params.tresorier_nom   if params else "Le Trésorier"
+        tresorier_titre = params.tresorier_titre if params and params.tresorier_titre else "Trésorier"
+
+        for loge in loges:
+            if not loge.email:
+                nb_sans_email += 1
+                continue
+
+            # Accès portail — créer si absent
+            demande = DemandeAccesPortail.objects.filter(
+                loge=loge, statut='validee'
+            ).order_by('-created_at').first()
+            if not demande:
+                demande = DemandeAccesPortail.objects.create(
+                    loge=loge,
+                    nom_venerable=loge.nom_contact or loge.nom,
+                    email=loge.email,
+                    statut='validee',
+                )
+                nb_token_cree += 1
+
+            portail_url = request.build_absolute_uri(f"/reservations/portail/{demande.token}/")
+
+            if loge.type_loge == 'haut_grade':
+                tarif_ligne  = "22,80 € par membre (hauts grades)"
+                tarif_detail = "Ce tarif correspond approximativement à 10 occupations sur la saison."
+            else:
+                tarif_ligne  = "85,00 € par membre (loges bleues)"
+                tarif_detail = "Ce tarif correspond approximativement à 20 occupations sur la saison."
+
+            subject = "[Kellermann] Mise à jour de votre effectif — Cotisations 2025-2026"
+
+            message_txt = (
+                f"Chère Loge {loge.nom},\n\n"
+                f"Dans le cadre de la clôture administrative de la saison 2025-2026, nous vous remercions "
+                f"de bien vouloir mettre à jour l'effectif de votre atelier avant le 31 décembre 2025.\n\n"
+                f"Cette information est indispensable pour le calcul de votre cotisation annuelle, "
+                f"votée en Assemblée Générale du 5 décembre 2025 :\n\n"
+                f"  • {tarif_ligne}\n"
+                f"  • {tarif_detail}\n\n"
+                f"COMMENT METTRE À JOUR VOTRE EFFECTIF ?\n"
+                f"{'─' * 40}\n"
+                f"1. Connectez-vous à votre espace portail via le lien ci-dessous\n"
+                f"2. Rendez-vous dans la section « Ma loge » → « Informations »\n"
+                f"3. Renseignez le champ « Effectif total » avec le nombre de membres à jour\n"
+                f"4. Cliquez sur « Enregistrer »\n\n"
+                f"Votre lien d'accès personnel :\n{portail_url}\n\n"
+                f"Ce lien est unique à votre loge. Gardez-le précieusement.\n\n"
+                f"OCCUPATIONS EXCEPTIONNELLES\n"
+                f"{'─' * 40}\n"
+                f"Pour les ateliers occupant nos temples à titre exceptionnel (hors calendrier régulier), "
+                f"les tarifs suivants s'appliquent conformément aux décisions de l'AG :\n"
+                f"  • Sans agapes : 100 € par tenue\n"
+                f"  • Avec agapes : 200 € par tenue\n\n"
+                f"Nous comptons sur votre honnêteté et votre sens fraternel pour nous transmettre "
+                f"un effectif fidèle à la réalité. Ces cotisations nous permettent collectivement "
+                f"de couvrir nos charges de fonctionnement et de maintenir nos temples en bon état "
+                f"pour l'ensemble des ateliers.\n\n"
+                f"Fraternellement,\n\n"
+                f"{tresorier_nom}\n"
+                f"{tresorier_titre}\n"
+                f"Association François KELLERMANN"
+            )
+
+            message_html = (
+                '<div style="font-family:Arial,Helvetica,sans-serif;max-width:620px;margin:0 auto;color:#1a1a2e;">'
+                '<div style="background:#0F2137;padding:20px 28px;border-radius:6px 6px 0 0;">'
+                '<h1 style="color:#C8A84B;font-size:18px;margin:0;letter-spacing:.05em;">'
+                'Temples François KELLERMANN</h1>'
+                '<p style="color:#9CA3AF;font-size:12px;margin:4px 0 0;">'
+                'Mise à jour des effectifs — Cotisations 2025-2026</p>'
+                '</div>'
+                '<div style="background:#ffffff;padding:28px;border:1px solid #e5e7eb;border-top:none;">'
+                f'<p>Chère Loge <strong>{loge.nom}</strong>,</p>'
+                '<p>Dans le cadre de la clôture administrative de la saison 2025-2026, nous vous remercions '
+                'de bien vouloir <strong>mettre à jour votre effectif avant le 31 décembre 2025</strong>.</p>'
+                '<div style="background:#FFF8E7;border-left:4px solid #C8A84B;padding:14px 18px;'
+                'margin:20px 0;border-radius:0 4px 4px 0;">'
+                '<p style="margin:0 0 6px;font-weight:bold;color:#0F2137;">Tarif voté en AG du 5 décembre 2025</p>'
+                f'<p style="margin:0;font-size:15px;"><strong>{tarif_ligne}</strong></p>'
+                f'<p style="margin:4px 0 0;font-size:12px;color:#6B7280;">{tarif_detail}</p>'
+                '</div>'
+                '<h3 style="color:#0F2137;font-size:14px;border-bottom:2px solid #C8A84B;'
+                'padding-bottom:6px;margin-top:24px;">Comment mettre à jour votre effectif&nbsp;?</h3>'
+                '<ol style="padding-left:18px;line-height:1.9;">'
+                '<li>Connectez-vous à votre espace portail via le lien ci-dessous</li>'
+                '<li>Allez dans la section <strong>« Ma loge »</strong> puis <strong>« Informations »</strong></li>'
+                '<li>Renseignez le champ <strong>« Effectif total »</strong> avec le nombre de membres à jour</li>'
+                '<li>Cliquez sur <strong>« Enregistrer »</strong></li>'
+                '</ol>'
+                '<div style="text-align:center;margin:24px 0;">'
+                f'<a href="{portail_url}" style="display:inline-block;background:#0F2137;color:#C8A84B;'
+                'text-decoration:none;padding:12px 28px;border-radius:4px;font-weight:bold;font-size:14px;">'
+                'Accéder à votre espace portail</a>'
+                f'<p style="font-size:11px;color:#9CA3AF;margin:8px 0 0;">{portail_url}</p>'
+                '</div>'
+                '<div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:4px;'
+                'padding:14px 18px;margin-top:20px;">'
+                '<p style="margin:0 0 8px;font-weight:bold;color:#0F2137;font-size:13px;">'
+                'Occupations exceptionnelles (hors calendrier régulier)</p>'
+                '<table style="font-size:13px;border-collapse:collapse;width:100%;">'
+                '<tr><td style="padding:4px 0;color:#374151;">Sans agapes</td>'
+                '<td style="text-align:right;font-weight:bold;color:#0F2137;">100 €/tenue</td></tr>'
+                '<tr><td style="padding:4px 0;color:#374151;">Avec agapes</td>'
+                '<td style="text-align:right;font-weight:bold;color:#0F2137;">200 €/tenue</td></tr>'
+                '</table></div>'
+                '<p style="margin-top:24px;font-style:italic;color:#374151;font-size:13px;'
+                'border-top:1px solid #E2E8F0;padding-top:16px;">'
+                'Nous comptons sur votre honnêteté et votre sens fraternel pour nous transmettre '
+                'un effectif fidèle à la réalité. Ces cotisations nous permettent collectivement '
+                'de couvrir nos charges de fonctionnement et de maintenir nos temples en bon état '
+                'pour l’ensemble des ateliers.</p>'
+                f'<p style="margin-top:20px;">Fraternellement,<br><br>'
+                f'<strong>{tresorier_nom}</strong><br>'
+                f'<span style="color:#6B7280;">{tresorier_titre} — Association François KELLERMANN</span></p>'
+                '</div>'
+                '<div style="background:#F1F5F9;padding:12px 28px;border-radius:0 0 6px 6px;'
+                'text-align:center;font-size:11px;color:#9CA3AF;">'
+                'Association François KELLERMANN — 9 bis, rue Devilly — 57070 METZ'
+                '</div></div>'
+            )
+
+            send_mail_kellermann(
+                subject=subject,
+                message=message_txt,
+                recipient_list=[loge.email],
+                fail_silently=True,
+                html_message=message_html,
+            )
+            nb_ok += 1
+
+        log_evenement(
+            'campagne_cotisations',
+            f"Campagne cotisations envoyée : {nb_ok} email(s), "
+            f"{nb_sans_email} sans email, {nb_token_cree} accès portail créé(s)",
+            request=request, objet_type='systeme',
+        )
+        parts = [f"{nb_ok} email(s) envoyé(s)"]
+        if nb_token_cree:
+            parts.append(f"{nb_token_cree} accès portail créé(s) à la volée")
+        if nb_sans_email:
+            parts.append(f"{nb_sans_email} loge(s) sans email ignorée(s)")
+        messages.success(request, "Campagne envoyée — " + ", ".join(parts) + ".")
+        return redirect('administration:campagne_cotisations')
+
+    # ── GET ───────────────────────────────────────────────────────────────────
+    loges_bleues = Loge.objects.filter(actif=True, type_loge='loge').order_by('nom')
+    hauts_grades = Loge.objects.filter(actif=True, type_loge='haut_grade').order_by('nom')
+
+    tokens_loge_id = set(
+        DemandeAccesPortail.objects.filter(statut='validee').values_list('loge_id', flat=True)
+    )
+
+    return render(request, 'administration/campagne_cotisations.html', {
+        'loges_bleues':   loges_bleues,
+        'hauts_grades':   hauts_grades,
+        'tokens_loge_id': tokens_loge_id,
+        'params':         params,
+    })
