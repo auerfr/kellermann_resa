@@ -10274,7 +10274,7 @@ def campagne_cotisations(request):
         tresorier_titre = params.tresorier_titre if params and params.tresorier_titre else "Trésorier"
 
         # Textes personnalisables depuis le formulaire
-        subject_tpl    = request.POST.get('sujet', '').strip() or "[Kellermann] Mise à jour de votre effectif — Cotisations 2025-2026"
+        subject_tpl    = request.POST.get('sujet', '').strip() or "[Kellermann] Mise à jour de votre effectif"
         intro_text     = request.POST.get('intro_text', '').strip()
         conclusion_text = request.POST.get('conclusion_text', '').strip()
 
@@ -10313,19 +10313,25 @@ def campagne_cotisations(request):
             portail_url = request.build_absolute_uri(f"/reservations/portail/{demande.token}/")
 
             if loge.type_loge == 'haut_grade':
-                tarif_ligne  = "22,80 € par membre (hauts grades)"
-                tarif_detail = "Ce tarif correspond approximativement à 10 occupations sur la saison."
+                tarif_ligne   = "22,80 € par membre (hauts grades)"
+                tarif_detail  = "Ce tarif correspond approximativement à 10 occupations sur la saison."
+                type_label    = "du haut grade"
             else:
-                tarif_ligne  = "85,00 € par membre (loges bleues)"
-                tarif_detail = "Ce tarif correspond approximativement à 20 occupations sur la saison."
+                tarif_ligne   = "85,00 € par membre (loges bleues)"
+                tarif_detail  = "Ce tarif correspond approximativement à 20 occupations sur la saison."
+                type_label    = "de la loge"
+
+            salutation = f"Mon T:.C:.F:., ma T:.C:.S:., représentant(e) {type_label} {loge.nom},"
 
             # Intro par défaut si non remplie
             if not intro_text:
                 intro_text = (
-                    "Dans le cadre de la clôture administrative de la saison 2025-2026, nous vous remercions "
-                    "de bien vouloir mettre à jour l’effectif de votre atelier avant le 31 décembre 2025.\n\n"
-                    "Cette information est indispensable pour le calcul de votre cotisation annuelle, "
-                    "votée en Assemblée Générale du 5 décembre 2025."
+                    "Nous vous remercions de bien vouloir mettre à jour l’effectif de votre atelier "
+                    "avant le 31 décembre 2026. Cette information nous permettra d’établir votre "
+                    "cotisation annuelle pour la saison en cours.\n\n"
+                    "Profitez-en également pour vérifier et mettre à jour les coordonnées du représentant "
+                    "de votre loge (nom du vénérable, adresse email, téléphone), accessibles depuis la "
+                    "section « Ma loge » → « Informations »."
                 )
             if not conclusion_text:
                 conclusion_text = (
@@ -10344,7 +10350,7 @@ def campagne_cotisations(request):
             )
 
             message_txt = (
-                f"Mon TCS, ma TCS, représentant(e) de la loge {loge.nom},\n\n"
+                f"{salutation}\n\n"
                 f"{intro_text}\n\n"
                 f"COMMENT METTRE À JOUR VOTRE EFFECTIF ?\n"
                 f"{'─' * 40}\n"
@@ -10353,12 +10359,6 @@ def campagne_cotisations(request):
                 f"3. Renseignez le champ « Effectif total » avec le nombre de membres à jour\n"
                 f"4. Cliquez sur « Enregistrer »\n\n"
                 f"Votre lien d'accès personnel :\n{portail_url}\n\n"
-                f"Ce lien est unique à votre loge. Gardez-le précieusement.\n\n"
-                f"OCCUPATIONS EXCEPTIONNELLES\n"
-                f"{'─' * 40}\n"
-                f"Pour les ateliers occupant nos temples à titre exceptionnel (hors calendrier régulier) :\n"
-                f"  • Sans agapes : 100 € par tenue\n"
-                f"  • Avec agapes : 200 € par tenue\n\n"
                 f"{conclusion_text}\n\n"
                 f"Fraternellement,\n\n"
                 f"{tresorier_nom}\n"
@@ -10368,6 +10368,8 @@ def campagne_cotisations(request):
                 f"POUR RAPPEL — tarifs votés en AG du 5 décembre 2026\n"
                 f"  • {tarif_ligne}\n"
                 f"  • {tarif_detail}\n"
+                f"  • Occupation exceptionnelle sans agapes : 100 € par tenue\n"
+                f"  • Occupation exceptionnelle avec agapes : 200 € par tenue\n"
                 f"Ces informations nous permettront d'ajuster les tarifs pour les prochaines saisons.\n"
             )
 
@@ -10380,7 +10382,7 @@ def campagne_cotisations(request):
                 'Mise à jour des effectifs — Cotisations 2026-2027</p>'
                 '</div>'
                 '<div style="background:#ffffff;padding:28px;border:1px solid #e5e7eb;border-top:none;">'
-                f'<p>Mon TCS, ma TCS, représentant(e) de la loge <strong>{loge.nom}</strong>,</p>'
+                f'<p>{salutation}</p>'
                 + intro_html +
                 '<h3 style="color:#0F2137;font-size:14px;border-bottom:2px solid #C8A84B;'
                 'padding-bottom:6px;margin-top:24px;">Comment mettre à jour votre effectif&nbsp;?</h3>'
@@ -10397,16 +10399,6 @@ def campagne_cotisations(request):
                 'Accéder à votre espace portail</a>'
                 f'<p style="font-size:11px;color:#9CA3AF;margin:8px 0 0;">{portail_url}</p>'
                 '</div>'
-                '<div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:4px;'
-                'padding:14px 18px;margin-top:20px;">'
-                '<p style="margin:0 0 8px;font-weight:bold;color:#0F2137;font-size:13px;">'
-                'Occupations exceptionnelles (hors calendrier régulier)</p>'
-                '<table style="font-size:13px;border-collapse:collapse;width:100%;">'
-                '<tr><td style="padding:4px 0;color:#374151;">Sans agapes</td>'
-                '<td style="text-align:right;font-weight:bold;color:#0F2137;">100 €/tenue</td></tr>'
-                '<tr><td style="padding:4px 0;color:#374151;">Avec agapes</td>'
-                '<td style="text-align:right;font-weight:bold;color:#0F2137;">200 €/tenue</td></tr>'
-                '</table></div>'
                 '<div style="border-top:1px solid #E2E8F0;margin-top:24px;padding-top:16px;">'
                 + conclusion_html +
                 '</div>'
@@ -10420,9 +10412,11 @@ def campagne_cotisations(request):
                 'text-transform:uppercase;letter-spacing:.05em;">'
                 'Pour rappel — tarifs votés en AG du 5 décembre 2026</p>'
                 f'<p style="margin:0;font-size:12px;color:#374151;"><strong>{tarif_ligne}</strong></p>'
-                f'<p style="margin:2px 0 0;font-size:11px;color:#6B7280;">{tarif_detail}</p>'
-                '<p style="margin:8px 0 0;font-size:11px;color:#6B7280;font-style:italic;">'
-                'Ces informations nous permettront d’ajuster les tarifs pour les prochaines saisons.</p>'
+                f'<p style="margin:2px 0 4px;font-size:11px;color:#6B7280;">{tarif_detail}</p>'
+                '<p style="margin:4px 0 0;font-size:12px;color:#374151;">'
+                'Occupation exceptionnelle : <strong>100 € sans agapes</strong> / <strong>200 € avec agapes</strong></p>'
+                '<p style="margin:8px 0 0;font-size:11px;color:#9CA3AF;font-style:italic;">'
+                "Ces informations nous permettront d’ajuster les tarifs pour les prochaines saisons.</p>"
                 '</div>'
                 '<div style="background:#F1F5F9;padding:12px 28px;border-radius:0 0 6px 6px;'
                 'text-align:center;font-size:11px;color:#9CA3AF;">'

@@ -4,8 +4,8 @@
 
 <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
   <div>
-    <h1 class="h3 mb-1" style="color:#0F2137;">📧 Campagne cotisations 2025-2026</h1>
-    <p class="text-muted small mb-0">Sélectionnez les ateliers destinataires puis envoyez l'email personnalisé.</p>
+    <h1 class="h3 mb-1" style="color:#0F2137;">📧 Campagne cotisations 2026-2027</h1>
+    <p class="text-muted small mb-0">Personnalisez l'email, sélectionnez les ateliers, puis envoyez.</p>
   </div>
   <a href="{% url 'administration:messagerie' %}" class="btn btn-outline-secondary btn-sm">← Messagerie</a>
 </div>
@@ -18,21 +18,59 @@
 
 <div class="row g-4">
 
-  {# ── Colonne gauche : sélection des loges ── #}
+  {# ── Colonne gauche ── #}
   <div class="col-lg-7">
     <form method="post" id="campagne-form" enctype="multipart/form-data">
       {% csrf_token %}
 
-      {# Loges bleues #}
+      {# ── 1. Personnalisation du message — EN HAUT ── #}
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header d-flex align-items-center gap-2"
+             style="background:#0F2137;color:#C8A84B;font-size:12px;letter-spacing:.08em;text-transform:uppercase;">
+          ✏️ Personnaliser le message
+        </div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold small">Sujet de l'email</label>
+            <input type="text" name="sujet" class="form-control form-control-sm"
+                   value="[Kellermann] Mise à jour de votre effectif">
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold small">
+              Corps du message
+              <span class="text-muted fw-normal ms-1">— modifiable librement</span>
+            </label>
+            <textarea name="intro_text" class="form-control form-control-sm" rows="5"
+                      placeholder="Rédigez ici votre message principal…">Nous vous remercions de bien vouloir mettre à jour l'effectif de votre atelier avant le 31 décembre 2026. Cette information nous permettra d'établir votre cotisation annuelle pour la saison en cours.
+
+Profitez-en également pour vérifier et mettre à jour les coordonnées du représentant de votre loge (nom du vénérable, adresse email, téléphone), accessibles depuis la section « Ma loge » → « Informations ».</textarea>
+            <div class="form-text">La salutation, les étapes portail et le rappel des tarifs sont ajoutés automatiquement.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold small">
+              Message de clôture
+              <span class="text-muted fw-normal ms-1">(avant la signature)</span>
+            </label>
+            <textarea name="conclusion_text" class="form-control form-control-sm" rows="3">Nous comptons sur votre honnêteté et votre sens fraternel pour nous transmettre un effectif fidèle à la réalité. Ces cotisations nous permettent collectivement de couvrir nos charges de fonctionnement et de maintenir nos temples en bon état pour l'ensemble des ateliers.</textarea>
+          </div>
+          <div class="mb-1">
+            <label class="form-label fw-semibold small">
+              Capture d'écran du portail
+              <span class="text-muted fw-normal ms-1">— optionnel, insérée après les étapes</span>
+            </label>
+            <input type="file" name="capture_ecran" class="form-control form-control-sm"
+                   accept="image/png,image/jpeg,image/gif,image/webp">
+            <div class="form-text">Faites une capture du portail montrant où saisir l'effectif, puis joignez-la ici.</div>
+          </div>
+        </div>
+      </div>
+
+      {# ── 2. Loges bleues ── #}
       <div class="card border-0 shadow-sm mb-4">
         <div class="card-header d-flex justify-content-between align-items-center"
              style="background:#0F2137;color:#C8A84B;">
-          <span style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;">
-            Loges bleues
-          </span>
-          <span class="badge" style="background:#C8A84B;color:#0F2137;">
-            {{ loges_bleues|length }}
-          </span>
+          <span style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;">Loges bleues</span>
+          <span class="badge" style="background:#C8A84B;color:#0F2137;">{{ loges_bleues|length }}</span>
         </div>
         <div class="card-body p-0">
           <div class="p-2 border-bottom d-flex gap-3">
@@ -80,16 +118,12 @@
         </div>
       </div>
 
-      {# Hauts grades #}
+      {# ── 3. Hauts grades ── #}
       <div class="card border-0 shadow-sm mb-4">
         <div class="card-header d-flex justify-content-between align-items-center"
              style="background:#1e3a5f;color:#C8A84B;">
-          <span style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;">
-            Hauts grades
-          </span>
-          <span class="badge" style="background:#C8A84B;color:#0F2137;">
-            {{ hauts_grades|length }}
-          </span>
+          <span style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;">Hauts grades</span>
+          <span class="badge" style="background:#C8A84B;color:#0F2137;">{{ hauts_grades|length }}</span>
         </div>
         <div class="card-body p-0">
           <div class="p-2 border-bottom d-flex gap-3">
@@ -137,45 +171,6 @@
         </div>
       </div>
 
-      {# ── Personnalisation du message ── #}
-      <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header" style="background:#0F2137;color:#C8A84B;font-size:12px;letter-spacing:.08em;text-transform:uppercase;">
-          ✏️ Personnaliser le message
-        </div>
-        <div class="card-body">
-          <div class="mb-3">
-            <label class="form-label fw-semibold small">Sujet</label>
-            <input type="text" name="sujet" class="form-control form-control-sm"
-                   value="[Kellermann] Mise à jour de votre effectif — Cotisations 2025-2026">
-          </div>
-          <div class="mb-3">
-            <label class="form-label fw-semibold small">
-              Paragraphe d'introduction
-              <span class="text-muted fw-normal">(avant le bloc tarifs)</span>
-            </label>
-            <textarea name="intro_text" class="form-control form-control-sm" rows="4">Nous vous remercions de bien vouloir mettre à jour l'effectif de votre atelier avant le 31 décembre 2026. Cette information nous permettra d'établir votre cotisation annuelle pour la saison en cours.</textarea>
-          </div>
-          <div class="mb-2">
-            <label class="form-label fw-semibold small">
-              Message de clôture
-              <span class="text-muted fw-normal">(après les tarifs exceptionnels, avant la signature)</span>
-            </label>
-            <textarea name="conclusion_text" class="form-control form-control-sm" rows="3">Nous comptons sur votre honnêteté et votre sens fraternel pour nous transmettre un effectif fidèle à la réalité. Ces cotisations nous permettent collectivement de couvrir nos charges de fonctionnement et de maintenir nos temples en bon état pour l'ensemble des ateliers.</textarea>
-          </div>
-          <div class="mb-2 mt-3">
-            <label class="form-label fw-semibold small">
-              Capture d'écran
-              <span class="text-muted fw-normal">(optionnel — insérée juste après les étapes, pour montrer où saisir l'effectif dans le portail)</span>
-            </label>
-            <input type="file" name="capture_ecran" class="form-control form-control-sm"
-                   accept="image/png,image/jpeg,image/gif,image/webp">
-          </div>
-          <div class="form-text">
-            Les blocs <em>tarifs</em>, <em>accès portail</em> et <em>tarifs exceptionnels</em> sont générés automatiquement et personnalisés par loge.
-          </div>
-        </div>
-      </div>
-
       <div class="d-flex gap-3 align-items-center">
         <button type="submit" class="btn btn-success px-4 fw-semibold"
                 onclick="return confirm('Envoyer l\'email de campagne cotisations aux ateliers sélectionnés ?')">
@@ -186,9 +181,9 @@
     </form>
   </div>
 
-  {# ── Colonne droite : aperçu de l'email ── #}
+  {# ── Colonne droite : aperçu ── #}
   <div class="col-lg-5">
-    <div class="card border-0 shadow-sm sticky-top" style="top:1rem;">
+    <div class="card border-0 shadow-sm" style="position:sticky;top:1rem;z-index:1;">
       <div class="card-header" style="background:#0F2137;color:#C8A84B;font-size:12px;letter-spacing:.08em;text-transform:uppercase;">
         Aperçu de l'email
       </div>
@@ -197,14 +192,14 @@
 
           <div style="background:#0F2137;padding:14px 20px;border-radius:4px 4px 0 0;">
             <div style="color:#C8A84B;font-weight:bold;">Temples François KELLERMANN</div>
-            <div style="color:#9CA3AF;font-size:11px;">Mise à jour des effectifs — Cotisations 2025-2026</div>
+            <div style="color:#9CA3AF;font-size:11px;">Mise à jour des effectifs — Cotisations 2026-2027</div>
           </div>
 
           <div style="border:1px solid #e5e7eb;border-top:none;padding:20px;">
-            <p>Mon TCS, ma TCS, représentant(e) de la loge <strong>[Nom de la loge]</strong>,</p>
-            <p>Nous vous remercions de bien vouloir mettre à jour l'effectif de votre atelier
-            avant le <strong>31 décembre 2026</strong>. Cette information nous permettra d'établir
-            votre cotisation annuelle pour la saison en cours.</p>
+            <p>Mon T:.C:.F:., ma T:.C:.S:., représentant(e) de la loge / du haut grade <strong>[Nom]</strong>,</p>
+            <p>Nous vous remercions de bien vouloir mettre à jour l'effectif de votre atelier avant le
+            <strong>31 décembre 2026</strong>…</p>
+            <p>Profitez-en également pour vérifier les coordonnées du représentant (vénérable, email, téléphone).</p>
 
             <div style="font-weight:bold;border-bottom:2px solid #C8A84B;padding-bottom:4px;margin:16px 0 10px;">
               Comment mettre à jour votre effectif ?
@@ -216,6 +211,10 @@
               <li>Cliquez sur <strong>« Enregistrer »</strong></li>
             </ol>
 
+            <div style="background:#e8f0e8;border:1px dashed #aaa;padding:10px;text-align:center;font-size:11px;color:#666;margin:10px 0;">
+              [ Capture d'écran du portail si jointe ]
+            </div>
+
             <div style="text-align:center;margin:16px 0;">
               <div style="display:inline-block;background:#0F2137;color:#C8A84B;padding:10px 24px;border-radius:4px;font-weight:bold;">
                 Accéder à votre espace portail
@@ -223,19 +222,8 @@
               <div style="font-size:10px;color:#9CA3AF;margin-top:4px;">[lien unique et personnel]</div>
             </div>
 
-            <div style="background:#F8FAFC;border:1px solid #E2E8F0;padding:12px 16px;border-radius:4px;margin-top:16px;">
-              <div style="font-weight:bold;margin-bottom:6px;font-size:12px;">Occupations exceptionnelles</div>
-              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
-                <span>Sans agapes</span><strong>100 €/tenue</strong>
-              </div>
-              <div style="display:flex;justify-content:space-between;font-size:12px;">
-                <span>Avec agapes</span><strong>200 €/tenue</strong>
-              </div>
-            </div>
-
             <p style="font-style:italic;color:#374151;font-size:12px;margin-top:16px;">
-              Nous comptons sur votre honnêteté et votre sens fraternel pour nous transmettre
-              un effectif fidèle à la réalité…
+              Nous comptons sur votre honnêteté et votre sens fraternel…
             </p>
 
             {% if params %}
@@ -248,10 +236,16 @@
           </div>
 
           <div style="background:#F1F5F9;border:1px solid #e5e7eb;border-top:none;padding:14px 20px;">
-            <div style="font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:.05em;color:#374151;margin-bottom:4px;">
+            <div style="font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:.05em;color:#374151;margin-bottom:6px;">
               Pour rappel — tarifs votés en AG du 5 décembre 2026
             </div>
-            <div style="font-size:12px;color:#374151;">Loges bleues : <strong>85,00 €/membre</strong> &nbsp;|&nbsp; Hauts grades : <strong>22,80 €/membre</strong></div>
+            <div style="font-size:12px;color:#374151;">Loges bleues : <strong>85,00 €/membre</strong></div>
+            <div style="font-size:11px;color:#9CA3AF;">≈ 20 occupations sur la saison</div>
+            <div style="font-size:12px;color:#374151;margin-top:4px;">Hauts grades : <strong>22,80 €/membre</strong></div>
+            <div style="font-size:11px;color:#9CA3AF;">≈ 10 occupations sur la saison</div>
+            <div style="font-size:12px;color:#374151;margin-top:8px;padding-top:8px;border-top:1px solid #e5e7eb;">
+              Occupations exceptionnelles : <strong>100 € sans agapes</strong> / <strong>200 € avec agapes</strong>
+            </div>
             <div style="font-size:11px;color:#9CA3AF;font-style:italic;margin-top:4px;">
               Ces informations nous permettront d'ajuster les tarifs pour les prochaines saisons.
             </div>
@@ -263,7 +257,6 @@
       </div>
     </div>
 
-    {# Légende #}
     <div class="card border-0 shadow-sm mt-3">
       <div class="card-body py-2 px-3">
         <div class="d-flex flex-wrap gap-3 small text-muted">
