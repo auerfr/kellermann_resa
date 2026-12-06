@@ -10340,9 +10340,14 @@ def campagne_cotisations(request):
                     "Nous vous remercions de bien vouloir mettre à jour l’effectif de votre atelier "
                     "avant le 31 décembre 2026. Cette information nous permettra d’établir votre "
                     "cotisation annuelle pour la saison en cours.\n\n"
-                    "Profitez-en également pour vérifier et mettre à jour les coordonnées du représentant "
-                    "de votre loge (nom du vénérable, adresse email, téléphone), accessibles depuis la "
-                    "section « Ma loge » → « Informations »."
+                    "Profitez-en pour vérifier et compléter les informations de votre loge depuis "
+                    "la section « Informations de la loge » de votre espace portail :\n"
+                    "— Le nom, l’email et le téléphone du représentant officiel (Vénérable / Président).\n"
+                    "— Le contact réservations : si une autre personne gère les réservations et les "
+                    "échanges avec nos temples (secrétaire, F:. ou S:. délégué(e)...), vous pouvez "
+                    "désormais renseigner ses coordonnées séparément. C’est à cette adresse que nous "
+                    "ferons parvenir les liens portail et les communications opérationnelles, pour "
+                    "simplifier la vie à ceux qui sont moins à l’aise avec l’outil informatique."
                 )
             if not conclusion_text:
                 conclusion_text = (
