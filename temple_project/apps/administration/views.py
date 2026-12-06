@@ -10568,3 +10568,177 @@ def campagne_cotisations_stats(request):
         'nb_maj': nb_maj,
         'nb_total': loges.count(),
     })
+
+
+# ── Messagerie libre ───────────────────────────────────────────────────────────
+
+DEFAULT_SUJET_MDP   = "[Kellermann] Nouveau mot de passe d'accès au site — 2027"
+DEFAULT_MESSAGE_MDP = (
+    "Comme annoncé, le mot de passe d'accès au site des Temples Kellermann "
+    "a été renouvelé à compter du 1ᵉʳ janvier 2027.\n\n"
+    "Le nouveau mot de passe est :\n\n"
+    "[NOUVEAU_MDP]\n\n"
+    "Ce mot de passe est commun à l'ensemble des ateliers. Conservez-le "
+    "précieusement et ne le diffusez qu'aux personnes habilitées au sein "
+    "de votre atelier.\n\n"
+    "Pour accéder au site : kellermanadmin.eu.pythonanywhere.com\n\n"
+    "En cas de difficulté, utilisez l'onglet « Contact » du site."
+)
+
+
+@staff_required
+def campagne_message_libre(request):
+    """Envoi d'un message libre à une sélection de loges (ex. nouveau mot de passe)."""
+    from .models import CampagneEnvoi
+
+    if request.method == 'POST':
+        pks_selectionnes = [int(x) for x in request.POST.getlist('loge_pks') if x.isdigit()]
+        if not pks_selectionnes:
+            messages.warning(request, "Aucune loge sélectionnée.")
+            return redirect('administration:campagne_message_libre')
+
+        loges        = Loge.objects.filter(pk__in=pks_selectionnes, actif=True).order_by('type_loge', 'nom')
+        sujet        = request.POST.get('sujet', '').strip() or DEFAULT_SUJET_MDP
+        corps        = request.POST.get('corps', '').strip() or DEFAULT_MESSAGE_MDP
+        incl_portail = 'inclure_portail' in request.POST
+        nb_ok = nb_sans_email = nb_token_cree = 0
+
+        for loge in loges:
+            email_dest = loge.email_operationnel
+            if not email_dest:
+                nb_sans_email += 1
+                continue
+
+            nom_dest = loge.nom_contact_operationnel or loge.nom
+
+            # Lien portail si demandé
+            portail_bloc_txt  = ''
+            portail_bloc_html = ''
+            if incl_portail:
+                demande = DemandeAccesPortail.objects.filter(
+                    loge=loge, statut='validee'
+                ).order_by('-created_at').first()
+                if not demande:
+                    demande = DemandeAccesPortail.objects.create(
+                        loge=loge,
+                        nom_venerable=loge.nom_contact_operationnel or loge.nom,
+                        email=email_dest,
+                        statut='validee',
+                    )
+                    nb_token_cree += 1
+                portail_url = request.build_absolute_uri(f"/reservations/portail/{demande.token}/")
+                portail_bloc_txt = (
+                    f"\n\nVotre lien d'accès personnel au portail :\n{portail_url}"
+                )
+                portail_bloc_html = (
+                    '<div style="text-align:center;margin:20px 0;">'
+                    f'<a href="{portail_url}" style="display:inline-block;background:#0F2137;'
+                    'color:#C8A84B;text-decoration:none;padding:11px 24px;border-radius:4px;'
+                    'font-weight:bold;font-size:13px;">Accéder à votre espace portail</a>'
+                    f'<p style="font-size:11px;color:#9CA3AF;margin:6px 0 0;">{portail_url}</p>'
+                    '</div>'
+                )
+
+            corps_html = ''.join(
+                f'<p style="margin:0 0 10px;">{para.strip()}</p>'
+                for para in corps.split('\n\n') if para.strip()
+            )
+
+            message_txt = (
+                f"Mon T:.C:.F:., ma T:.C:.S:.,\n\n"
+                f"{corps}"
+                f"{portail_bloc_txt}\n\n"
+                f"Fraternellement,\n\n"
+                f"Le conseil d'administration\n"
+                f"Association des utilisateurs Kellermann\n"
+                f"Pour tout contact : utilisez l'onglet « Contact » du site.\n"
+            )
+
+            message_html = (
+                '<div style="font-family:Arial,Helvetica,sans-serif;max-width:620px;'
+                'margin:0 auto;color:#1a1a2e;">'
+                '<div style="background:#0F2137;padding:20px 28px;border-radius:6px 6px 0 0;">'
+                '<h1 style="color:#C8A84B;font-size:18px;margin:0;letter-spacing:.05em;">'
+                'Temples François KELLERMANN</h1>'
+                f'<p style="color:#9CA3AF;font-size:12px;margin:4px 0 0;">{sujet}</p>'
+                '</div>'
+                '<div style="background:#ffffff;padding:28px;border:1px solid #e5e7eb;border-top:none;">'
+                '<p>Mon T:.C:.F:., ma T:.C:.S:.,</p>'
+                + corps_html
+                + portail_bloc_html
+                + '<p style="margin-top:24px;">Fraternellement,<br><br>'
+                '<strong>Le conseil d\'administration</strong><br>'
+                '<span style="color:#6B7280;">Association des utilisateurs Kellermann</span><br>'
+                '<span style="font-size:12px;color:#9CA3AF;">Pour tout contact, utilisez '
+                'l\'onglet <strong>« Contact »</strong> du site.</span></p>'
+                '</div>'
+                '<div style="background:#F1F5F9;padding:12px 28px;border-radius:0 0 6px 6px;'
+                'text-align:center;font-size:11px;color:#9CA3AF;border:1px solid #e5e7eb;border-top:none;">'
+                'Association François KELLERMANN — 9 bis, rue Devilly — 57070 METZ'
+                '</div></div>'
+            )
+
+            send_mail_kellermann(
+                subject=sujet,
+                message=message_txt,
+                recipient_list=[email_dest],
+                fail_silently=True,
+                html_message=message_html,
+            )
+            CampagneEnvoi.objects.create(loge=loge, email_dest=email_dest, sujet=sujet)
+            nb_ok += 1
+
+        log_evenement(
+            'campagne_message_libre',
+            f"Message libre envoyé : {nb_ok} email(s), {nb_sans_email} sans email, "
+            f"{nb_token_cree} accès portail créé(s) — sujet : {sujet[:60]}",
+            request=request, objet_type='systeme',
+        )
+        parts = [f"{nb_ok} email(s) envoyé(s)"]
+        if nb_token_cree:
+            parts.append(f"{nb_token_cree} accès portail créé(s)")
+        if nb_sans_email:
+            parts.append(f"{nb_sans_email} sans email ignorée(s)")
+        messages.success(request, "Message envoyé — " + ", ".join(parts) + ".")
+        return redirect('administration:campagne_message_libre')
+
+    # ── GET ───────────────────────────────────────────────────────────────────
+    loges_bleues = Loge.objects.filter(actif=True, type_loge='loge').order_by('nom')
+    hauts_grades = Loge.objects.filter(actif=True, type_loge='haut_grade').order_by('nom')
+
+    return render(request, 'administration/campagne_message_libre.html', {
+        'loges_bleues':      loges_bleues,
+        'hauts_grades':      hauts_grades,
+        'default_sujet':     DEFAULT_SUJET_MDP,
+        'default_corps':     DEFAULT_MESSAGE_MDP,
+    })
+
+
+@staff_required
+def campagne_message_libre_stats(request):
+    """Derniers envois par loge (tous types de messages libres)."""
+    from .models import CampagneEnvoi
+    loges = Loge.objects.filter(actif=True).order_by('type_loge', 'nom')
+
+    # Regrouper par loge : tous les envois de messagerie libre (exclure campagne cotisations)
+    envois_par_loge: dict = {}
+    for envoi in (CampagneEnvoi.objects
+                  .exclude(sujet__icontains='effectif')
+                  .exclude(sujet__icontains='cotisation')
+                  .select_related('loge')
+                  .order_by('loge_id', '-date_envoi')):
+        if envoi.loge_id not in envois_par_loge:
+            envois_par_loge[envoi.loge_id] = []
+        envois_par_loge[envoi.loge_id].append(envoi)
+
+    rows = []
+    for loge in loges:
+        envois = envois_par_loge.get(loge.pk, [])
+        rows.append({'loge': loge, 'envois': envois[:3], 'nb_envois': len(envois)})
+
+    nb_contacte = sum(1 for r in rows if r['nb_envois'] > 0)
+    return render(request, 'administration/campagne_message_libre_stats.html', {
+        'rows': rows,
+        'nb_contacte': nb_contacte,
+        'nb_total': loges.count(),
+    })
