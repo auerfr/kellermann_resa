@@ -1182,6 +1182,8 @@ def portail_loge(request, token):
         except (ValueError, TypeError):
             messages.error(request, "Les effectifs doivent être des nombres entiers.")
             return redirect('reservations:portail_loge', token=token)
+        from django.utils import timezone as _tz
+        loge.date_maj_effectif = _tz.now()
         loge.save()
         messages.success(request, "Les informations de votre loge ont bien été mises à jour.")
         return redirect('reservations:portail_loge', token=token)

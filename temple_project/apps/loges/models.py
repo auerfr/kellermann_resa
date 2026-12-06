@@ -60,6 +60,7 @@ class Loge(models.Model):
         help_text="Nombre de couverts habituels renseigné par le traiteur (prioritaire sur effectif_moyen_agapes)"
     )
     actif                 = models.BooleanField(default=True)
+    date_maj_effectif     = models.DateTimeField(null=True, blank=True, verbose_name="Date MàJ effectif")
     membre_association    = models.BooleanField(
         default=True,
         help_text="Loge adhérente à l'association (cotisation annuelle). "

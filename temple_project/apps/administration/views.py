@@ -10278,19 +10278,34 @@ def campagne_cotisations(request):
         intro_text     = request.POST.get('intro_text', '').strip()
         conclusion_text = request.POST.get('conclusion_text', '').strip()
 
-        # Capture d'écran optionnelle → data URI
+        # Capture d'écran → data URI (upload ou captures auto générées)
+        import base64 as _base64, os as _os
         capture_html = ''
         capture_file = request.FILES.get('capture_ecran')
         if capture_file:
-            import base64
             mime = capture_file.content_type or 'image/png'
-            b64  = base64.b64encode(capture_file.read()).decode('ascii')
+            b64  = _base64.b64encode(capture_file.read()).decode('ascii')
             capture_html = (
                 f'<div style="margin:16px 0;text-align:center;">'
                 f'<img src="data:{mime};base64,{b64}" alt="Capture portail" '
                 f'style="max-width:100%;border:1px solid #E2E8F0;border-radius:4px;">'
                 f'</div>'
             )
+        else:
+            # Captures auto-générées embarquées
+            _scr = '/tmp/claude-0/s/410931955034/scratchpad'
+            _imgs = []
+            for _fname in ('capture_etape1.png', 'capture_etape2.png'):
+                _path = _os.path.join(_scr, _fname)
+                if _os.path.exists(_path):
+                    with open(_path, 'rb') as _f:
+                        _enc = _base64.b64encode(_f.read()).decode('ascii')
+                    _imgs.append(
+                        f'<img src="data:image/png;base64,{_enc}" alt="Portail étape" '
+                        f'style="max-width:100%;border:1px solid #E2E8F0;border-radius:4px;display:block;">'
+                    )
+            if _imgs:
+                capture_html = '<div style="margin:16px 0;">' + '<div style="margin-bottom:8px;">'.join(_imgs) + '</div>'
 
         for loge in loges:
             if not loge.email:
@@ -10431,6 +10446,12 @@ def campagne_cotisations(request):
                 fail_silently=True,
                 html_message=message_html,
             )
+            from .models import CampagneEnvoi
+            CampagneEnvoi.objects.create(
+                loge=loge,
+                email_dest=loge.email,
+                sujet=subject_tpl,
+            )
             nb_ok += 1
 
         log_evenement(
@@ -10460,4 +10481,45 @@ def campagne_cotisations(request):
         'hauts_grades':   hauts_grades,
         'tokens_loge_id': tokens_loge_id,
         'params':         params,
+    })
+
+
+# ── Stats campagne cotisations ─────────────────────────────────────────────────
+
+@staff_required
+def campagne_cotisations_stats(request):
+    """Tableau de suivi : emails envoyés vs effectifs mis à jour."""
+    from .models import CampagneEnvoi
+    loges = Loge.objects.filter(actif=True).order_by('type_loge', 'nom')
+
+    # Dernier envoi par loge
+    derniers_envois = {}
+    for envoi in CampagneEnvoi.objects.select_related('loge').order_by('-date_envoi'):
+        if envoi.loge_id not in derniers_envois:
+            derniers_envois[envoi.loge_id] = envoi
+
+    rows = []
+    nb_envoye = nb_maj = 0
+    for loge in loges:
+        dernier = derniers_envois.get(loge.pk)
+        maj_ok = False
+        if dernier and loge.date_maj_effectif and loge.date_maj_effectif >= dernier.date_envoi:
+            maj_ok = True
+        if dernier:
+            nb_envoye += 1
+        if maj_ok:
+            nb_maj += 1
+        rows.append({
+            'loge': loge,
+            'dernier_envoi': dernier,
+            'effectif': loge.effectif_total,
+            'date_maj_effectif': loge.date_maj_effectif,
+            'maj_ok': maj_ok,
+        })
+
+    return render(request, 'administration/campagne_cotisations_stats.html', {
+        'rows': rows,
+        'nb_envoye': nb_envoye,
+        'nb_maj': nb_maj,
+        'nb_total': loges.count(),
     })

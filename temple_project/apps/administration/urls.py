@@ -29,6 +29,7 @@ urlpatterns = [
     path("messagerie/nouveau/", views.messagerie_nouveau, name="messagerie_nouveau"),
     path("messagerie/<int:pk>/", views.message_detail, name="message_detail"),
     path("messagerie/campagne-cotisations/", views.campagne_cotisations, name="campagne_cotisations"),
+    path("messagerie/campagne-cotisations/stats/", views.campagne_cotisations_stats, name="campagne_cotisations_stats"),
     path("faq/", views.faq_admin_liste, name="faq_liste"),
     path("faq/ajouter/", views.faq_admin_form, name="faq_ajouter"),
     path("faq/<int:pk>/modifier/", views.faq_admin_form, name="faq_modifier"),

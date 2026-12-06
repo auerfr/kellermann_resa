@@ -7,7 +7,10 @@
     <h1 class="h3 mb-1" style="color:#0F2137;">📧 Campagne cotisations 2026-2027</h1>
     <p class="text-muted small mb-0">Personnalisez l'email, sélectionnez les ateliers, puis envoyez.</p>
   </div>
-  <a href="{% url 'administration:messagerie' %}" class="btn btn-outline-secondary btn-sm">← Messagerie</a>
+  <div class="d-flex gap-2">
+    <a href="{% url 'administration:campagne_cotisations_stats' %}" class="btn btn-outline-primary btn-sm">📊 Voir les stats</a>
+    <a href="{% url 'administration:messagerie' %}" class="btn btn-outline-secondary btn-sm">← Messagerie</a>
+  </div>
 </div>
 
 {% if messages %}
@@ -192,14 +195,16 @@ Profitez-en également pour vérifier et mettre à jour les coordonnées du repr
 
           <div style="background:#0F2137;padding:14px 20px;border-radius:4px 4px 0 0;">
             <div style="color:#C8A84B;font-weight:bold;">Temples François KELLERMANN</div>
-            <div style="color:#9CA3AF;font-size:11px;">Mise à jour des effectifs — Cotisations 2026-2027</div>
+            <div id="prev-subtitle" style="color:#9CA3AF;font-size:11px;">[Kellermann] Mise à jour de votre effectif</div>
           </div>
 
           <div style="border:1px solid #e5e7eb;border-top:none;padding:20px;">
             <p>Mon T:.C:.F:., ma T:.C:.S:., représentant(e) de la loge / du haut grade <strong>[Nom]</strong>,</p>
-            <p>Nous vous remercions de bien vouloir mettre à jour l'effectif de votre atelier avant le
-            <strong>31 décembre 2026</strong>…</p>
-            <p>Profitez-en également pour vérifier les coordonnées du représentant (vénérable, email, téléphone).</p>
+            <div id="prev-intro">
+              <p>Nous vous remercions de bien vouloir mettre à jour l'effectif de votre atelier avant le
+              <strong>31 décembre 2026</strong>…</p>
+              <p>Profitez-en également pour vérifier les coordonnées du représentant (vénérable, email, téléphone).</p>
+            </div>
 
             <div style="font-weight:bold;border-bottom:2px solid #C8A84B;padding-bottom:4px;margin:16px 0 10px;">
               Comment mettre à jour votre effectif ?
@@ -222,9 +227,9 @@ Profitez-en également pour vérifier et mettre à jour les coordonnées du repr
               <div style="font-size:10px;color:#9CA3AF;margin-top:4px;">[lien unique et personnel]</div>
             </div>
 
-            <p style="font-style:italic;color:#374151;font-size:12px;margin-top:16px;">
-              Nous comptons sur votre honnêteté et votre sens fraternel…
-            </p>
+            <div id="prev-conclu" style="font-style:italic;color:#374151;font-size:12px;margin-top:16px;">
+              <p>Nous comptons sur votre honnêteté et votre sens fraternel…</p>
+            </div>
 
             {% if params %}
             <p style="margin-top:14px;font-size:12px;">
@@ -283,6 +288,33 @@ document.querySelectorAll('input[name="loge_pks"]').forEach(cb => {
   cb.addEventListener('change', updateCount);
 });
 updateCount();
+
+// ── Aperçu en temps réel ──────────────────────────────────────────────────
+function nl2p(text) {
+  return text.trim().split(/\n\n+/).filter(Boolean)
+    .map(p => '<p>' + p.trim().replace(/\n/g, '<br>') + '</p>').join('');
+}
+
+function updatePreview() {
+  var sujet  = document.querySelector('[name="sujet"]').value;
+  var intro  = document.querySelector('[name="intro_text"]').value;
+  var conclu = document.querySelector('[name="conclusion_text"]').value;
+
+  var pSubtitle = document.getElementById('prev-subtitle');
+  var pIntro    = document.getElementById('prev-intro');
+  var pConclu   = document.getElementById('prev-conclu');
+
+  if (pSubtitle) pSubtitle.textContent = sujet || '[Sujet]';
+  if (pIntro)    pIntro.innerHTML = nl2p(intro) || '<p><em>(corps du message)</em></p>';
+  if (pConclu)   pConclu.innerHTML = nl2p(conclu) || '<p><em>(message de clôture)</em></p>';
+}
+
+['sujet', 'intro_text', 'conclusion_text'].forEach(function(name) {
+  var el = document.querySelector('[name="' + name + '"]');
+  if (el) el.addEventListener('input', updatePreview);
+});
+
+updatePreview();
 </script>
 
 {% endblock %}

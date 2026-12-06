@@ -477,6 +477,22 @@ class Facture(models.Model):
         self.save(update_fields=['total_ht', 'updated_at'])
 
 
+class CampagneEnvoi(models.Model):
+    """Suivi des envois de campagne cotisations par loge."""
+    loge       = models.ForeignKey('loges.Loge', on_delete=models.CASCADE, related_name='campagne_envois')
+    date_envoi = models.DateTimeField(default=timezone.now)
+    email_dest = models.EmailField()
+    sujet      = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        verbose_name        = "Envoi campagne cotisations"
+        verbose_name_plural = "Envois campagne cotisations"
+        ordering            = ['-date_envoi']
+
+    def __str__(self):
+        return f"{self.loge} — {self.date_envoi:%d/%m/%Y %H:%M}"
+
+
 class LigneFacture(models.Model):
     """Ligne d'une facture annuelle (cotisations, tenues, agapes, salle…)."""
     TYPE_CHOICES = [

@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Stats campagne cotisations{% endblock %}
+{% block content %}
+
+<div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+  <div>
+    <h1 class="h3 mb-1" style="color:#0F2137;">📊 Suivi campagne cotisations</h1>
+    <p class="text-muted small mb-0">Email envoyé · Effectif mis à jour · Date de mise à jour</p>
+  </div>
+  <a href="{% url 'administration:campagne_cotisations' %}" class="btn btn-outline-secondary btn-sm">← Campagne</a>
+</div>
+
+{# ── Résumé ── #}
+<div class="row g-3 mb-4">
+  <div class="col-sm-4">
+    <div class="card border-0 shadow-sm text-center py-3">
+      <div class="h2 mb-0" style="color:#0F2137;">{{ nb_total }}</div>
+      <div class="small text-muted">Ateliers actifs</div>
+    </div>
+  </div>
+  <div class="col-sm-4">
+    <div class="card border-0 shadow-sm text-center py-3">
+      <div class="h2 mb-0" style="color:#0F2137;">{{ nb_envoye }}</div>
+      <div class="small text-muted">Email(s) envoyé(s)</div>
+    </div>
+  </div>
+  <div class="col-sm-4">
+    <div class="card border-0 shadow-sm text-center py-3">
+      <div class="h2 mb-0 {% if nb_maj == nb_envoye and nb_envoye > 0 %}text-success{% else %}text-warning{% endif %}">{{ nb_maj }}</div>
+      <div class="small text-muted">Effectif(s) mis à jour</div>
+    </div>
+  </div>
+</div>
+
+{# ── Tableau ── #}
+<div class="card border-0 shadow-sm">
+  <div class="card-header" style="background:#0F2137;color:#C8A84B;font-size:12px;letter-spacing:.08em;text-transform:uppercase;">
+    Détail par atelier
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0" style="font-size:13px;">
+      <thead style="background:#f8f9fa;">
+        <tr>
+          <th class="ps-3">Atelier</th>
+          <th>Type</th>
+          <th>Dernier email</th>
+          <th>Effectif actuel</th>
+          <th>MàJ effectif</th>
+          <th class="pe-3">Statut</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td class="ps-3 fw-semibold">{{ row.loge.nom }}</td>
+          <td>
+            {% if row.loge.type_loge == 'haut_grade' %}
+              <span class="badge" style="background:#1e3a5f;color:#C8A84B;">Haut grade</span>
+            {% else %}
+              <span class="badge" style="background:#0F2137;color:#C8A84B;">Loge bleue</span>
+            {% endif %}
+          </td>
+          <td class="text-muted">
+            {% if row.dernier_envoi %}
+              {{ row.dernier_envoi.date_envoi|date:"d/m/Y H:i" }}
+            {% else %}
+              <span class="text-secondary">—</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if row.effectif %}
+              <strong>{{ row.effectif }}</strong>
+            {% else %}
+              <span class="text-secondary">0</span>
+            {% endif %}
+          </td>
+          <td class="text-muted">
+            {% if row.date_maj_effectif %}
+              {{ row.date_maj_effectif|date:"d/m/Y H:i" }}
+            {% else %}
+              <span class="text-secondary">—</span>
+            {% endif %}
+          </td>
+          <td class="pe-3">
+            {% if not row.dernier_envoi %}
+              <span class="badge bg-secondary">Non contacté</span>
+            {% elif row.maj_ok %}
+              <span class="badge bg-success">✓ Mis à jour</span>
+            {% else %}
+              <span class="badge bg-warning text-dark">En attente</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-4">Aucun atelier actif.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}
