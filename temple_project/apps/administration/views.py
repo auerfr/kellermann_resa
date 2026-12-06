@@ -10382,9 +10382,9 @@ def campagne_cotisations(request):
                 f"Un nouveau mot de passe sera communique par ce meme canal a partir du 1er janvier 2027.\n\n"
                 f"{conclusion_text}\n\n"
                 f"Fraternellement,\n\n"
-                f"{tresorier_nom}\n"
-                f"{tresorier_titre}\n"
-                f"Association François KELLERMANN\n\n"
+                f"Le conseil d'administration\n"
+                f"Association des utilisateurs Kellermann\n"
+                f"Pour tout contact : utilisez l'onglet « Contact » du site.\n\n"
                 f"{'─' * 40}\n"
                 f"POUR RAPPEL — tarifs votés en AG du 5 décembre 2026\n"
                 f"  • {tarif_ligne}\n"
@@ -10435,9 +10435,11 @@ def campagne_cotisations(request):
                 '<div style="border-top:1px solid #E2E8F0;margin-top:24px;padding-top:16px;">'
                 + conclusion_html +
                 '</div>'
-                f'<p style="margin-top:20px;">Fraternellement,<br><br>'
-                f'<strong>{tresorier_nom}</strong><br>'
-                f'<span style="color:#6B7280;">{tresorier_titre} — Association François KELLERMANN</span></p>'
+                '<p style="margin-top:20px;">Fraternellement,<br><br>'
+                '<strong>Le conseil d\'administration</strong><br>'
+                '<span style="color:#6B7280;">Association des utilisateurs Kellermann</span><br>'
+                '<span style="font-size:12px;color:#9CA3AF;">Pour tout contact, utilisez l\'onglet '
+                '<strong>« Contact »</strong> du site.</span></p>'
                 '</div>'
                 '<div style="background:#F1F5F9;border:1px solid #e5e7eb;border-top:none;'
                 'padding:16px 28px;">'
