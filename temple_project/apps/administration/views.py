@@ -10278,8 +10278,8 @@ def campagne_cotisations(request):
         intro_text     = request.POST.get('intro_text', '').strip()
         conclusion_text = request.POST.get('conclusion_text', '').strip()
 
-        # Capture d'écran → data URI (upload ou captures auto générées)
-        import base64 as _base64, os as _os
+        # Capture d'écran → data URI (upload manuel) ou captures intégrées
+        import base64 as _base64
         capture_html = ''
         capture_file = request.FILES.get('capture_ecran')
         if capture_file:
@@ -10292,18 +10292,12 @@ def campagne_cotisations(request):
                 f'</div>'
             )
         else:
-            # Captures auto-générées embarquées
-            _scr = '/tmp/claude-0/s/410931955034/scratchpad'
-            _imgs = []
-            for _fname in ('capture_etape1.png', 'capture_etape2.png'):
-                _path = _os.path.join(_scr, _fname)
-                if _os.path.exists(_path):
-                    with open(_path, 'rb') as _f:
-                        _enc = _base64.b64encode(_f.read()).decode('ascii')
-                    _imgs.append(
-                        f'<img src="data:image/png;base64,{_enc}" alt="Portail étape" '
-                        f'style="max-width:100%;border:1px solid #E2E8F0;border-radius:4px;display:block;">'
-                    )
+            from .campagne_captures import CAPTURES_PORTAIL
+            _imgs = [
+                f'<img src="{src}" alt="Portail étape" '
+                f'style="max-width:100%;border:1px solid #E2E8F0;border-radius:4px;display:block;">'
+                for src in CAPTURES_PORTAIL
+            ]
             if _imgs:
                 capture_html = '<div style="margin:16px 0;">' + '<div style="margin-bottom:8px;">'.join(_imgs) + '</div>'
 
@@ -10493,16 +10487,9 @@ def campagne_cotisations(request):
         DemandeAccesPortail.objects.filter(statut='validee').values_list('loge_id', flat=True)
     )
 
-    # Précharger les captures pour l'aperçu
-    import base64 as _b64p, os as _osp
-    _scr = '/tmp/claude-0/s/410931955034/scratchpad'
-    captures_preview = []
-    for _fname in ('capture_etape1.png', 'capture_etape2.png'):
-        _path = _osp.join(_scr, _fname)
-        if _osp.exists(_path):
-            with open(_path, 'rb') as _f:
-                _enc = _b64p.b64encode(_f.read()).decode('ascii')
-            captures_preview.append(f'data:image/png;base64,{_enc}')
+    # Captures intégrées pour l'aperçu
+    from .campagne_captures import CAPTURES_PORTAIL
+    captures_preview = CAPTURES_PORTAIL
 
     return render(request, 'administration/campagne_cotisations.html', {
         'loges_bleues':    loges_bleues,
