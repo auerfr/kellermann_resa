@@ -67,6 +67,13 @@ class QRCodeTests(BaseSignalements):
         with self.settings(ALLOWED_HOSTS=["kellermanadmin.eu.pythonanywhere.com"]):
             self.assertEqual(url_depot_definitive(req), "https://kellermanadmin.eu.pythonanywhere.com/signalement/")
 
+    def test_url_http_conservee_sur_le_reseau_local(self):
+        from signalements.views_gestion import url_depot_definitive
+        from django.test import RequestFactory
+        req = RequestFactory().get("/", HTTP_HOST="192.168.1.23:8000")
+        with self.settings(ALLOWED_HOSTS=["192.168.1.23"]):
+            self.assertEqual(url_depot_definitive(req), "http://192.168.1.23:8000/signalement/")
+
 
 class PassageProductionTests(BaseSignalements):
     def test_purge_complete(self):
