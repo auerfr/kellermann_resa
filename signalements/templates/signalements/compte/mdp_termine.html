@@ -1,0 +1,8 @@
+{% extends "signalements/base.html" %}
+{% block title %}Mot de passe enregistré{% endblock %}
+{% block content %}
+<div class="sig-carte mx-auto" style="max-width:420px">
+  <p>Votre mot de passe est enregistré.</p>
+  <a class="btn sig-btn w-100" href="{% url 'signalements:connexion' %}">Se connecter</a>
+</div>
+{% endblock %}

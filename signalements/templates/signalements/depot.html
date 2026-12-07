@@ -1,0 +1,72 @@
+{% extends "signalements/base.html" %}{% load static %}
+{% block title %}Signaler un problème{% endblock %}
+{% block main_class %}sig-public-main{% endblock %}
+{% block content %}
+{% include "signalements/_bandeau_urgence.html" %}
+<div class="sig-carte">
+  <h1 class="h4 mb-1">Signaler un problème</h1>
+  <p class="text-muted small mb-3">Petits travaux, panne, question diverse dans les locaux.</p>
+
+  <div id="erreurs-envoi" class="alert alert-danger py-2 {% if not erreurs and not form.errors %}d-none{% endif %}" role="alert" tabindex="-1">
+    {% for e in erreurs %}<div>{{ e }}</div>{% endfor %}
+    {% if form.errors %}<div>Merci de corriger les champs signalés ci-dessous.</div>{% endif %}
+  </div>
+
+  <form id="form-signalement" method="post" enctype="multipart/form-data" data-max-photos="{{ params.nb_photos_max }}">
+    {% csrf_token %}
+    <div class="mb-3">
+      <label for="id_sujet" class="form-label">Sujet <span class="text-danger">*</span></label>
+      <input type="text" name="sujet" id="id_sujet" class="form-control form-control-lg" required minlength="3" maxlength="120"
+             value="{{ form.sujet.value|default:'' }}" placeholder="Ex. : fuite sous l'évier de la cuisine">
+      <div class="sig-erreur" data-champ="sujet">{{ form.sujet.errors|join:" " }}</div>
+    </div>
+    <div class="mb-3">
+      <label for="id_lieu" class="form-label">Lieu</label>
+      <input type="text" name="lieu" id="id_lieu" class="form-control" maxlength="100" value="{{ form.lieu.value|default:'' }}"
+             placeholder="Ex. : cuisine, hall, sanitaires…">
+      <div class="sig-erreur" data-champ="lieu">{{ form.lieu.errors|join:" " }}</div>
+    </div>
+    <div class="mb-3">
+      <label for="id_description" class="form-label">Description <span class="text-danger">*</span></label>
+      <textarea name="description" id="id_description" class="form-control" rows="5" required minlength="10" maxlength="4000"
+                placeholder="Décrivez le problème : quoi, depuis quand, détails utiles…">{{ form.description.value|default:'' }}</textarea>
+      <div class="form-text">Astuce : vous pouvez dicter avec le micro de votre clavier.</div>
+      <div class="sig-erreur" data-champ="description">{{ form.description.errors|join:" " }}</div>
+    </div>
+    <div class="mb-3">
+      <label for="id_photos" class="form-label">Photos <span class="text-muted small">({{ params.nb_photos_max }} maximum, facultatif)</span></label>
+      <input type="file" name="photos" id="id_photos" class="form-control" accept="image/*" multiple>
+      <div id="msg-photos" class="small text-danger mt-1" aria-live="polite"></div>
+      <div id="apercu-photos" class="sig-apercus"></div>
+    </div>
+
+    <fieldset class="sig-contact">
+      <legend class="h6">Vos coordonnées</legend>
+      <div class="mb-2">
+        <label for="id_contact_nom" class="form-label small">Nom</label>
+        <input type="text" name="contact_nom" id="id_contact_nom" class="form-control" maxlength="100" autocomplete="name" value="{{ form.contact_nom.value|default:'' }}">
+      </div>
+      <div class="mb-2">
+        <label for="id_contact_tel" class="form-label small">Téléphone</label>
+        <input type="tel" name="contact_tel" id="id_contact_tel" class="form-control" maxlength="30" autocomplete="tel" value="{{ form.contact_tel.value|default:'' }}">
+        <div class="sig-erreur" data-champ="contact_tel">{{ form.contact_tel.errors|join:" " }}</div>
+      </div>
+      <div class="mb-2">
+        <label for="id_contact_mail" class="form-label small">Mail</label>
+        <input type="email" name="contact_mail" id="id_contact_mail" class="form-control" autocomplete="email" value="{{ form.contact_mail.value|default:'' }}">
+        <div class="sig-erreur" data-champ="contact_mail">{{ form.contact_mail.errors|join:" " }}</div>
+      </div>
+      <div class="form-text">Facultatif. Si vous laissez votre mail, vous serez prévenu quand le signalement sera traité.</div>
+    </fieldset>
+
+    <div class="sig-pot" aria-hidden="true">
+      <label for="id_site_web">Ne pas remplir ce champ</label>
+      <input type="text" name="site_web" id="id_site_web" tabindex="-1" autocomplete="off">
+    </div>
+
+    <button type="submit" class="btn sig-btn btn-lg w-100 mt-3">Envoyer le signalement</button>
+  </form>
+  <p class="sig-mentions mt-3 mb-0">{{ params.texte_mentions }}</p>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'signalements/depot.js' %}" defer></script>{% endblock %}

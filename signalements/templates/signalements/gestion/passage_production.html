@@ -1,0 +1,24 @@
+{% extends "signalements/base.html" %}
+{% block title %}Passage en production{% endblock %}
+{% block content %}
+<div class="sig-carte mx-auto" style="max-width:640px">
+  <h1 class="h4 text-danger">Passer en production</h1>
+  <p>Cette opération est <strong>définitive</strong>. Elle va supprimer :</p>
+  <ul>
+    <li><strong>{{ bilan.signalements }}</strong> signalement(s) de test ;</li>
+    <li><strong>{{ bilan.evenements }}</strong> événement(s) d'historique de ces signalements ;</li>
+    <li><strong>{{ bilan.photos }}</strong> photo(s), dont <strong>{{ bilan.fichiers }}</strong> fichier(s) sur disque.</li>
+  </ul>
+  <p>Ensuite : le jeton de test est régénéré, le lien « Signaler un problème » apparaît sur la page d'accueil,
+     la numérotation réelle démarre (K-AAAA-0001), les mails partent aux vrais destinataires
+     et le QR code définitif devient téléchargeable.</p>
+  <form method="post">{% csrf_token %}
+    <div class="form-check mb-3">
+      <input class="form-check-input" type="checkbox" id="confirme" required>
+      <label class="form-check-label" for="confirme">Je confirme la suppression des données de test et le passage en production.</label>
+    </div>
+    <button class="btn btn-danger">Passer en production</button>
+    <a href="{% url 'signalements:parametres' %}" class="btn btn-link">Annuler</a>
+  </form>
+</div>
+{% endblock %}

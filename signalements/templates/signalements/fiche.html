@@ -1,0 +1,118 @@
+{% extends "signalements/base.html" %}
+{% block title %}{{ s.numero }}{% endblock %}
+{% block content %}
+<a href="{% url 'signalements:liste' %}" class="small">← Liste</a>
+<div class="d-flex flex-wrap align-items-center gap-2 mt-1 mb-2">
+  <h1 class="h4 mb-0">{{ s.numero }}</h1>
+  <span class="badge sig-statut-{{ s.statut }}">{{ s.get_statut_display }}</span>
+  {% if s.est_test %}<span class="badge bg-warning text-dark">TEST</span>{% endif %}
+</div>
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="sig-carte mb-3">
+      <div class="small text-muted">Déposé le {{ s.cree_le|date:"d/m/Y à H:i" }}</div>
+      <h2 class="h5 mt-1">{{ s.sujet }}</h2>
+      <div class="mb-2"><strong>Lieu :</strong> {{ s.lieu|default:"non précisé" }}</div>
+      <div class="sig-description">{{ s.description|linebreaksbr }}</div>
+      {% if photos %}
+      <div class="sig-apercus mt-3">
+        {% for p in photos %}<a href="{% url 'signalements:photo' p.uuid %}" target="_blank" rel="noopener"><img src="{% url 'signalements:photo' p.uuid %}" alt="Photo {{ forloop.counter }}" loading="lazy"></a>{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    <div class="sig-carte mb-3">
+      <h2 class="h6">Déclarant</h2>
+      {% if s.anonymise_le %}
+        <p class="text-muted mb-0">Coordonnées anonymisées le {{ s.anonymise_le|date:"d/m/Y" }}.</p>
+      {% elif not s.contact_nom and not s.contact_tel and not s.contact_mail %}
+        <p class="text-muted mb-0">Anonyme (aucune coordonnée laissée).</p>
+      {% else %}
+        {% if s.contact_nom %}<div>{{ s.contact_nom }}</div>{% endif %}
+        {% if s.contact_tel %}<div>📞 <a href="tel:{{ s.contact_tel|cut:' ' }}">{{ s.contact_tel }}</a></div>{% endif %}
+        {% if s.contact_mail %}<div>✉️ <a href="mailto:{{ s.contact_mail }}">{{ s.contact_mail }}</a></div>{% endif %}
+      {% endif %}
+    </div>
+    <div class="sig-carte mb-3" id="historique">
+      <h2 class="h6">Historique</h2>
+      <ul class="list-unstyled sig-historique mb-0">
+      {% for e in evenements %}
+        <li class="sig-ev-{{ e.type }}">
+          <div class="small text-muted">{{ e.cree_le|date:"d/m/Y H:i" }} — {{ e.auteur|default:"Système / déclarant" }}</div>
+          <div><strong>{{ e.get_type_display }}</strong>
+            {% if e.type == 'statut' or e.type == 'reouverture' %} : {{ e.ancienne_valeur }} → {{ e.nouvelle_valeur }}
+            {% elif e.type == 'assignation' %} : {{ e.nouvelle_valeur|default:"plus personne" }}{% if e.ancienne_valeur %} (avant : {{ e.ancienne_valeur }}){% endif %}
+            {% elif e.type == 'correction' %} ({{ e.texte }}) : « {{ e.ancienne_valeur|default:"—" }} » → « {{ e.nouvelle_valeur|default:"—" }} »
+            {% endif %}
+          </div>
+          {% if e.texte and e.type != 'correction' %}<div class="sig-ev-texte">{{ e.texte|linebreaksbr }}</div>{% endif %}
+        </li>
+      {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="sig-carte mb-3">
+      <div><strong>Assigné :</strong> {{ s.assigne_a|default:"personne" }}</div>
+    </div>
+    {% if membre %}
+      {% if s.est_ouvert %}
+      <div class="sig-carte mb-3">
+        <form method="post" action="{% url 'signalements:statut' s.pk %}" class="d-flex gap-2 mb-2">{% csrf_token %}
+          <select name="statut" class="form-select form-select-sm" aria-label="Statut">
+            {% for v, l in form_statut.fields.statut.choices %}<option value="{{ v }}" {% if v == s.statut %}selected{% endif %}>{{ l }}</option>{% endfor %}
+          </select>
+          <button class="btn btn-sm btn-outline-secondary text-nowrap">Changer le statut</button>
+        </form>
+        <form method="post" action="{% url 'signalements:assigner' s.pk %}" class="d-flex gap-2 mb-2">{% csrf_token %}
+          {{ form_assignation.membre }}
+          <button class="btn btn-sm btn-outline-secondary">Assigner</button>
+        </form>
+        {% if s.assigne_a != membre %}
+        <form method="post" action="{% url 'signalements:m_assigner' s.pk %}">{% csrf_token %}
+          <button class="btn btn-sm btn-outline-primary w-100">M'assigner</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      <div class="sig-carte mb-3">
+        <form method="post" action="{% url 'signalements:commenter' s.pk %}">{% csrf_token %}
+          <label class="form-label small" for="id_texte">Commentaire interne (jamais envoyé au déclarant)</label>
+          <textarea name="texte" id="id_texte" class="form-control mb-2" rows="3" maxlength="2000" required></textarea>
+          <button class="btn btn-sm sig-btn">Commenter</button>
+        </form>
+      </div>
+
+      {% if s.est_ouvert %}
+      <div class="sig-carte mb-3" id="cloture">
+        <form method="post" action="{% url 'signalements:fermer' s.pk %}">{% csrf_token %}
+          <label class="form-label small" for="id_message_cloture">Message de clôture <span class="text-danger">*</span>
+            {% if s.contact_mail %}(envoyé par mail au déclarant){% else %}(le déclarant n'a pas laissé de mail){% endif %}</label>
+          <textarea name="message_cloture" id="id_message_cloture" class="form-control mb-2" rows="3" maxlength="1000" required></textarea>
+          <button class="btn btn-sm btn-success">Fermer le signalement</button>
+        </form>
+      </div>
+      {% else %}
+      <div class="sig-carte mb-3">
+        <div class="small text-muted mb-2">Fermé le {{ s.ferme_le|date:"d/m/Y à H:i" }}</div>
+        <form method="post" action="{% url 'signalements:rouvrir' s.pk %}">{% csrf_token %}
+          <button class="btn btn-sm btn-outline-warning w-100">Rouvrir (aucun mail envoyé)</button>
+        </form>
+      </div>
+      {% endif %}
+
+      <details class="sig-carte mb-3">
+        <summary class="small">Corriger le sujet ou le lieu</summary>
+        <form method="post" action="{% url 'signalements:corriger' s.pk %}" class="mt-2">{% csrf_token %}
+          <input name="sujet" class="form-control form-control-sm mb-2" value="{{ s.sujet }}" required minlength="3" maxlength="120" aria-label="Sujet">
+          <input name="lieu" class="form-control form-control-sm mb-2" value="{{ s.lieu|default:'' }}" maxlength="100" aria-label="Lieu" placeholder="Lieu">
+          <button class="btn btn-sm btn-outline-secondary">Enregistrer</button>
+        </form>
+      </details>
+    {% else %}
+      <div class="alert alert-secondary small">Consultation administrateur : seuls les membres du CA connectés avec leur compte dédié peuvent traiter les signalements.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

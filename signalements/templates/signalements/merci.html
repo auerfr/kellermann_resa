@@ -1,0 +1,14 @@
+{% extends "signalements/base.html" %}
+{% block title %}Merci{% endblock %}
+{% block main_class %}sig-public-main{% endblock %}
+{% block content %}
+<div class="sig-carte text-center">
+  <div class="fs-1 mb-2">✅</div>
+  {% if numero %}
+    <p class="fs-5">Merci, votre signalement n° <strong>{{ numero }}</strong> a bien été enregistré.</p>
+  {% else %}
+    <p class="fs-5">Merci, votre signalement a bien été enregistré.</p>
+  {% endif %}
+  <a href="{% url 'signalements:depot' %}" class="btn sig-btn btn-lg w-100 mt-2">Faire un autre signalement</a>
+</div>
+{% endblock %}

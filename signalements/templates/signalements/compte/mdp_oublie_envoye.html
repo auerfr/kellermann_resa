@@ -1,0 +1,8 @@
+{% extends "signalements/base.html" %}
+{% block title %}Mail envoyé{% endblock %}
+{% block content %}
+<div class="sig-carte mx-auto" style="max-width:420px">
+  <p>Si cette adresse correspond à un compte actif, un mail contenant un lien « Définir mon mot de passe » vient d'être envoyé. Le lien est valable 7 jours.</p>
+  <a href="{% url 'signalements:connexion' %}">Retour à la connexion</a>
+</div>
+{% endblock %}
