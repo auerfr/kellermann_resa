@@ -90,7 +90,7 @@ def _png_test(url):
         police = ImageFont.load_default(size=36)
     except TypeError:  # Pillow < 10.1
         police = ImageFont.load_default()
-    for i, texte in enumerate(("TEST — recette", "NE PAS IMPRIMER")):
+    for i, texte in enumerate(("TEST - recette", "NE PAS IMPRIMER")):
         largeur = dessin.textlength(texte, font=police)
         dessin.text(((toile.width - largeur) / 2, img.height + 5 + i * 42), texte, fill=(200, 0, 0), font=police)
     sortie = io.BytesIO()
