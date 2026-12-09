@@ -448,12 +448,14 @@ def valider_demande_modif(request, pk):
 
         if decision == 'accepter':
             if dmr.type_demande == 'annulation':
-                # Clore les autres demandes en attente sur la même réservation avant suppression
+                # 1. Nullifier les FK des demandes sœurs avant la suppression de la réservation
+                #    (sans ça, la CASCADE les supprimerait aussi au moment du .delete())
                 if dmr.reservation_id:
                     DemandeModificationReservation.objects.filter(
                         reservation_id=dmr.reservation_id, statut='attente'
                     ).exclude(pk=dmr.pk).update(
                         statut='refusee',
+                        reservation=None,
                         commentaire_admin="Réservation annulée via une autre demande simultanée."
                     )
                 elif dmr.reservation_salle_id:
@@ -461,15 +463,23 @@ def valider_demande_modif(request, pk):
                         reservation_salle_id=dmr.reservation_salle_id, statut='attente'
                     ).exclude(pk=dmr.pk).update(
                         statut='refusee',
+                        reservation_salle=None,
                         commentaire_admin="Réservation annulée via une autre demande simultanée."
                     )
-                if dmr.reservation:
-                    dmr.reservation.delete()
-                elif dmr.reservation_salle:
-                    dmr.reservation_salle.delete()
+                # 2. Garder les références, puis nullifier les FK du DMR principal
+                #    avant de supprimer la réservation — évite que la CASCADE supprime le DMR
+                resa_to_delete  = dmr.reservation
+                salle_to_delete = dmr.reservation_salle
+                dmr.reservation       = None
+                dmr.reservation_salle = None
                 dmr.statut = 'acceptee'
                 dmr.commentaire_admin = commentaire
                 dmr.save()
+                # 3. Supprimer la réservation — la CASCADE ne touche plus au DMR
+                if resa_to_delete:
+                    resa_to_delete.delete()
+                elif salle_to_delete:
+                    salle_to_delete.delete()
                 result_msg = "annulée"
             elif dmr.type_demande == 'deplacement' and dmr.nouvelle_date:
                 if dmr.reservation:
