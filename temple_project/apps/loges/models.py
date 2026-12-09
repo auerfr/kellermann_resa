@@ -50,9 +50,21 @@ class Loge(models.Model):
     type_loge             = models.CharField(max_length=20, choices=TYPE_CHOICES, default="loge")
     rite                  = models.CharField(max_length=20, choices=RITE_CHOICES, blank=True, default="")
     rite_precision        = models.CharField(max_length=200, blank=True, default="")
-    nom_contact           = models.CharField(max_length=200, blank=True, default="", help_text="Nom du contact / vénérable")
-    email                 = models.EmailField(blank=True)
-    telephone             = models.CharField(max_length=30, blank=True, default="")
+    # ── Représentant officiel (VM / Président) ───────────────────────────────
+    nom_contact           = models.CharField(max_length=200, blank=True, default="",
+                                             verbose_name="Nom du vénérable / représentant officiel")
+    email                 = models.EmailField(blank=True, verbose_name="Email officiel")
+    telephone             = models.CharField(max_length=30, blank=True, default="",
+                                             verbose_name="Téléphone officiel")
+    # ── Contact opérationnel (réservations / portail) ─────────────────────
+    nom_reservations      = models.CharField(max_length=200, blank=True, default="",
+                                             verbose_name="Nom du contact réservations",
+                                             help_text="Personne qui gère les réservations et le portail. "
+                                                       "Si vide, l'email officiel est utilisé.")
+    email_reservations    = models.EmailField(blank=True, verbose_name="Email réservations",
+                                              help_text="Email auquel envoyer les liens portail et campagnes.")
+    telephone_reservations = models.CharField(max_length=30, blank=True, default="",
+                                              verbose_name="Téléphone réservations")
     effectif_total        = models.PositiveIntegerField(default=0)
     effectif_moyen_agapes = models.PositiveIntegerField(default=0)
     couverts_habituels    = models.PositiveIntegerField(
@@ -60,6 +72,12 @@ class Loge(models.Model):
         help_text="Nombre de couverts habituels renseigné par le traiteur (prioritaire sur effectif_moyen_agapes)"
     )
     actif                 = models.BooleanField(default=True)
+    date_maj_effectif     = models.DateTimeField(null=True, blank=True, verbose_name="Date MàJ effectif")
+    membre_association    = models.BooleanField(
+        default=True,
+        help_text="Loge adhérente à l'association (cotisation annuelle). "
+                  "Décocher pour les occupants occasionnels / externes qui ne paient qu'à la tenue.",
+    )
     statut                = models.CharField(
         max_length=15, choices=STATUT_CHOICES, default="active",
         help_text="Active = confirmée ; À reconfirmer = pas de retour pour la nouvelle saison ; Inactive = dissoute/partie",
@@ -70,6 +88,16 @@ class Loge(models.Model):
         verbose_name = "Loge"
         verbose_name_plural = "Loges"
         ordering = ["nom"]
+
+    @property
+    def email_operationnel(self):
+        """Email à utiliser pour les envois opérationnels (portail, campagnes)."""
+        return self.email_reservations or self.email
+
+    @property
+    def nom_contact_operationnel(self):
+        """Nom du contact opérationnel (réservations ou officiel)."""
+        return self.nom_reservations or self.nom_contact
 
     def __str__(self):
         return f"{self.nom} ({self.abreviation})" if self.abreviation else self.nom

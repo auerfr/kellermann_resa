@@ -25,8 +25,91 @@
         <h1 class="h3 mb-1" style="color:#0F2137;">⚒ Espace loge</h1>
         <p class="text-muted small mb-0">{{ demande.nom_loge_display }} — T∴F∴ {{ demande.nom_venerable }}</p>
       </div>
-      <a href="{% url 'reservations:demande' %}" class="btn btn-sm fw-semibold"
-         style="background:#0F2137;color:#C8A84B;">+ Nouvelle demande</a>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'reservations:demande' %}" class="btn btn-sm fw-semibold"
+           style="background:#0F2137;color:#C8A84B;">+ Nouvelle demande</a>
+        <button type="button" class="btn btn-sm btn-outline-secondary"
+                data-bs-toggle="modal" data-bs-target="#modalICS"
+                title="S'abonner au calendrier de vos réservations">
+          📅 Abonnement calendrier
+        </button>
+      </div>
+    </div>
+
+    {# ── Modal abonnement iCalendar ───────────────────────────────────────── #}
+    <div class="modal fade" id="modalICS" tabindex="-1" aria-labelledby="modalICSLabel" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+          <div class="modal-header" style="background:#0F2137;">
+            <h5 class="modal-title text-white" id="modalICSLabel">📅 Abonnement au calendrier</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+
+            {# ── Calendrier global (principal) ── #}
+            <div class="mb-4 p-3 rounded" style="background:#F0FDF4;border:1px solid #86EFAC;">
+              <p class="fw-semibold mb-1" style="color:#166534;">🌐 Calendrier global — tous les temples</p>
+              <p class="small text-muted mb-2">
+                Voit toutes les réservations de tous les temples, mis à jour en temps réel.
+                Idéal pour vérifier les disponibilités avant de faire une demande.
+                Ce lien peut être partagé librement avec les membres de votre loge.
+              </p>
+              <div class="input-group mb-2">
+                <input type="text" id="ics-global-https" class="form-control form-control-sm font-monospace"
+                       value="{{ request.scheme }}://{{ request.get_host }}{% url 'ics_global' %}"
+                       readonly>
+                <button class="btn btn-outline-secondary btn-sm"
+                        onclick="navigator.clipboard.writeText(document.getElementById('ics-global-https').value);this.textContent='✓ Copié'">
+                  Copier
+                </button>
+              </div>
+              <div class="d-flex flex-wrap gap-2 mb-2">
+                <a href="webcal://{{ request.get_host }}{% url 'ics_global' %}"
+                   class="btn btn-sm btn-outline-primary">🍎 Apple / iPhone</a>
+                <a href="https://calendar.google.com/calendar/render?cid=https%3A%2F%2F{{ request.get_host }}{% url 'ics_global' %}"
+                   target="_blank" class="btn btn-sm btn-outline-danger">🗓 Google Calendar</a>
+                <a href="{% url 'ics_global' %}"
+                   class="btn btn-sm btn-outline-secondary">⬇ Télécharger .ics</a>
+              </div>
+              <p class="small text-muted mb-0">
+                <strong>Google Agenda :</strong> Autres agendas → <em>Depuis l'URL</em> → coller le lien → Ajouter.
+                <span class="d-block">Google peut mettre jusqu'à 24h pour la première synchronisation.</span>
+              </p>
+            </div>
+
+            {# ── Calendrier loge seule (secondaire) ── #}
+            <div class="p-3 rounded" style="background:#F8FAFC;border:1px solid #CBD5E1;">
+              <p class="fw-semibold mb-1" style="color:#334155;">🏛 Calendrier de votre loge uniquement</p>
+              <p class="small text-muted mb-2">
+                Seulement vos propres réservations (tenues et salles).
+                Lien personnel — ne pas partager.
+              </p>
+              <div class="input-group mb-2">
+                <input type="text" id="ics-loge-https" class="form-control form-control-sm font-monospace"
+                       value="{{ request.scheme }}://{{ request.get_host }}{% url 'portail_loge_ics' token=token %}"
+                       readonly>
+                <button class="btn btn-outline-secondary btn-sm"
+                        onclick="navigator.clipboard.writeText(document.getElementById('ics-loge-https').value);this.textContent='✓ Copié'">
+                  Copier
+                </button>
+              </div>
+              <div class="d-flex flex-wrap gap-2 mb-2">
+                <a href="webcal://{{ request.get_host }}{% url 'portail_loge_ics' token=token %}"
+                   class="btn btn-sm btn-outline-primary">🍎 Apple / iPhone</a>
+                <a href="https://calendar.google.com/calendar/render?cid=https%3A%2F%2F{{ request.get_host }}{% url 'portail_loge_ics' token=token %}"
+                   target="_blank" class="btn btn-sm btn-outline-danger">🗓 Google Calendar</a>
+                <a href="{% url 'portail_loge_ics' token=token %}"
+                   class="btn btn-sm btn-outline-secondary">⬇ Télécharger .ics</a>
+              </div>
+              <p class="small text-muted mb-0">
+                <strong>Google Agenda :</strong> Autres agendas → <em>Depuis l'URL</em> → coller le lien → Ajouter.
+                <span class="d-block">Google peut mettre jusqu'à 24h pour la première synchronisation.</span>
+              </p>
+            </div>
+
+          </div>
+        </div>
+      </div>
     </div>
 
     {# ── Bandeau alerte validation ouverte ────────────────────────────────── #}
@@ -142,19 +225,26 @@
       </div>
       <div class="collapse" id="bloc-infos-loge">
         <div class="card-body">
-          <p class="text-muted small">Tenez à jour les coordonnées, le contact, les effectifs et le rite de votre loge.</p>
+          <p class="text-muted small">Tenez à jour les coordonnées, les effectifs et le rite de votre loge.</p>
           <form method="post">
             {% csrf_token %}
             <input type="hidden" name="action" value="modifier_infos">
 
             <div class="row g-3">
+
+              {# Représentant officiel #}
+              <div class="col-12">
+                <div class="fw-semibold small text-uppercase" style="color:#0F2137;letter-spacing:.05em;border-bottom:2px solid #C8A84B;padding-bottom:4px;">
+                  👤 Représentant officiel (Vénérable / Président)
+                </div>
+              </div>
               <div class="col-md-6">
-                <label class="form-label fw-semibold">Nom du contact / vénérable</label>
+                <label class="form-label fw-semibold">Nom</label>
                 <input type="text" name="nom_contact" maxlength="200" class="form-control"
                        value="{{ loge.nom_contact }}">
               </div>
               <div class="col-md-6">
-                <label class="form-label fw-semibold">Email de contact</label>
+                <label class="form-label fw-semibold">Email</label>
                 <input type="email" name="email" maxlength="254" class="form-control"
                        value="{{ loge.email }}">
               </div>
@@ -162,6 +252,36 @@
                 <label class="form-label fw-semibold">Téléphone</label>
                 <input type="text" name="telephone" maxlength="30" class="form-control"
                        value="{{ loge.telephone }}">
+              </div>
+
+              {# Contact réservations #}
+              <div class="col-12 mt-2">
+                <div class="fw-semibold small text-uppercase" style="color:#0F2137;letter-spacing:.05em;border-bottom:2px solid #C8A84B;padding-bottom:4px;">
+                  📅 Contact réservations / portail
+                </div>
+                <p class="text-muted small mt-1 mb-0">Personne qui gère les réservations. C'est à cette adresse que seront envoyés les liens portail et les communications opérationnelles. Laisser vide si identique au représentant officiel.</p>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Nom</label>
+                <input type="text" name="nom_reservations" maxlength="200" class="form-control"
+                       value="{{ loge.nom_reservations }}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Email</label>
+                <input type="email" name="email_reservations" maxlength="254" class="form-control"
+                       value="{{ loge.email_reservations }}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Téléphone</label>
+                <input type="text" name="telephone_reservations" maxlength="30" class="form-control"
+                       value="{{ loge.telephone_reservations }}">
+              </div>
+
+              {# Rite & effectifs #}
+              <div class="col-12 mt-2">
+                <div class="fw-semibold small text-uppercase" style="color:#0F2137;letter-spacing:.05em;border-bottom:2px solid #C8A84B;padding-bottom:4px;">
+                  📊 Rite &amp; effectifs
+                </div>
               </div>
               <div class="col-md-6">
                 <label class="form-label fw-semibold">Rite</label>
@@ -172,7 +292,7 @@
                   {% endfor %}
                 </select>
               </div>
-              <div class="col-md-12">
+              <div class="col-md-6">
                 <label class="form-label fw-semibold">Précision sur le rite (optionnel)</label>
                 <input type="text" name="rite_precision" maxlength="200" class="form-control"
                        value="{{ loge.rite_precision }}">
@@ -247,6 +367,7 @@
               <th class="text-muted small">Lieu</th>
               <th class="text-muted small">Horaires</th>
               <th class="text-muted small">Statut</th>
+              <th class="text-muted small">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -261,7 +382,11 @@
                   {% elif e.type_resa_code == 'congres' %}<span class="badge" style="background:#7c3aed;color:#fff;">{{ e.type_resa }}</span>{% endif %}
                   {% if e.sous_type %}<span class="badge" style="background:#0ea5e9;color:#fff;">{{ e.sous_type }}</span>{% endif %}
                 {% elif e.type_code == 'agapes' %}
-                  <span class="badge" style="background:#92400E;color:white;">Agapes</span>
+                  {% if e.type_reunion == 'banquet' %}
+                  <span class="badge" style="background:#92400E;color:white;">Banquet</span>
+                  {% else %}
+                  <span class="badge bg-secondary">{{ e.type_reunion_display }}</span>
+                  {% endif %}
                 {% elif e.type_code == 'cabinet_reflexion' %}
                   <span class="badge bg-secondary">Cabinet</span>
                 {% else %}
@@ -277,13 +402,14 @@
                   <span class="badge bg-warning text-dark">En attente</span>
                 {% endif %}
               </td>
+              <td></td>
             </tr>
             {% endfor %}
 
             {# Séparateur Aujourd'hui #}
             {% if evenements_passes and evenements_futurs %}
             <tr class="sep-today">
-              <td colspan="5">— Aujourd'hui —</td>
+              <td colspan="6">— Aujourd'hui —</td>
             </tr>
             {% endif %}
 
@@ -298,7 +424,11 @@
                   {% elif e.type_resa_code == 'congres' %}<span class="badge" style="background:#7c3aed;color:#fff;">{{ e.type_resa }}</span>{% endif %}
                   {% if e.sous_type %}<span class="badge" style="background:#0ea5e9;color:#fff;">{{ e.sous_type }}</span>{% endif %}
                 {% elif e.type_code == 'agapes' %}
-                  <span class="badge" style="background:#92400E;color:white;">Agapes</span>
+                  {% if e.type_reunion == 'banquet' %}
+                  <span class="badge" style="background:#92400E;color:white;">Banquet</span>
+                  {% else %}
+                  <span class="badge bg-secondary">{{ e.type_reunion_display }}</span>
+                  {% endif %}
                 {% elif e.type_code == 'cabinet_reflexion' %}
                   <span class="badge bg-secondary">Cabinet</span>
                 {% else %}
@@ -312,6 +442,14 @@
                   <span class="badge bg-success">Validée</span>
                 {% elif e.statut == 'attente' %}
                   <span class="badge bg-warning text-dark">En attente</span>
+                {% endif %}
+              </td>
+              <td data-label="Actions">
+                {% if e.statut == 'validee' and e.obj.pk %}
+                <a href="{% url 'reservations:portail_demande_modif' token=token %}?resa_pk={{ e.obj.pk }}&resa_type={% if e.type_code == 'temple' %}temple{% else %}salle{% endif %}"
+                   class="btn btn-sm btn-outline-secondary" style="font-size:11px;padding:2px 8px;">
+                  Modifier / Annuler
+                </a>
                 {% endif %}
               </td>
             </tr>
