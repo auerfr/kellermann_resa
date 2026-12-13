@@ -10623,6 +10623,8 @@ def campagne_cotisations_stats(request):
     """Tableau de suivi : emails envoyés vs effectifs mis à jour + historique."""
     from .models import CampagneEnvoi
     from temple_project.apps.loges.models import HistoriqueEffectif
+    from django.utils import timezone as _tz
+    from datetime import timedelta
 
     loges = Loge.objects.filter(actif=True).order_by('type_loge', 'nom')
 
@@ -10641,6 +10643,33 @@ def campagne_cotisations_stats(request):
         if len(lst) < 5:
             lst.append(h)
 
+    # ── Mises à jour récentes (7 derniers jours) ─────────────────────────────
+    seuil_semaine = _tz.now() - timedelta(days=7)
+    recentes = []
+    for loge in loges.filter(date_maj_effectif__gte=seuil_semaine).order_by('-date_maj_effectif'):
+        hist = histo_par_loge.get(loge.pk, [])
+        apres  = loge.effectif_total
+        # Si au moins 2 entrées historiques : on connaît le avant/après
+        if len(hist) >= 2:
+            avant = hist[1].effectif_total
+            apres_hist = hist[0].effectif_total
+        elif len(hist) == 1:
+            # Première déclaration portail — pas de "avant" connu
+            avant = None
+            apres_hist = hist[0].effectif_total
+        else:
+            # Mise à jour avant le déploiement de l'historique
+            avant = None
+            apres_hist = apres
+        delta = (apres_hist - avant) if avant is not None else None
+        recentes.append({
+            'loge': loge,
+            'avant': avant,
+            'apres': apres_hist,
+            'delta': delta,
+            'date': loge.date_maj_effectif,
+        })
+
     # Totaux LB / HG pour résumé
     total_effectif_lb = sum(l.effectif_total for l in loges if l.type_loge == 'loge')
     total_effectif_hg = sum(l.effectif_total for l in loges if l.type_loge == 'haut_grade')
@@ -10658,7 +10687,6 @@ def campagne_cotisations_stats(request):
             nb_maj += 1
 
         historique = histo_par_loge.get(loge.pk, [])
-        # Calcul tendance : diff entre la plus récente et la précédente entrée
         tendance = None
         if len(historique) >= 2:
             tendance = historique[0].effectif_total - historique[1].effectif_total
@@ -10680,6 +10708,7 @@ def campagne_cotisations_stats(request):
         'nb_total': loges.count(),
         'total_effectif_lb': total_effectif_lb,
         'total_effectif_hg': total_effectif_hg,
+        'recentes': recentes,
     })
 
 
