@@ -1360,6 +1360,53 @@ def portail_loge(request, token):
             request=request, objet=validation)
         return redirect('reservations:portail_loge', token=token)
 
+    # ── Historique effectif pour mini-graphique portail ─────────────────────
+    import json as _json, os as _os, warnings as _warnings
+    _eff_hist = {}
+    if loge:
+        # 1. Données template 2019-2025
+        from django.conf import settings as _s
+        _tmpl = _os.path.join(str(_s.BASE_DIR), 'temple_project', 'fixtures', 'tresorier_base_2026.xlsx')
+        if _os.path.exists(_tmpl):
+            try:
+                import openpyxl as _xl, unicodedata as _ud, re as _re2
+                def _np(s):
+                    s = str(s or '').strip()
+                    s = _re2.sub(r'\s*\([^)]+\)\s*$', '', s).strip()
+                    s = s.replace('-', ' ')
+                    s = _re2.sub(r'\s+', ' ', s).strip()
+                    return ''.join(c for c in _ud.normalize('NFD', s) if _ud.category(c) != 'Mn').lower()
+                with _warnings.catch_warnings():
+                    _warnings.simplefilter('ignore')
+                    _wb2 = _xl.load_workbook(_tmpl, data_only=True)
+                _ws2 = _wb2['Synthèse 2026']
+                _lnorm = _np(loge.nom)
+                for _r in range(3, 53):
+                    _nv = _ws2.cell(_r, 3).value
+                    if not _nv:
+                        continue
+                    if _np(str(_nv)) == _lnorm:
+                        for _i, _yr in enumerate([2019, 2020, 2021, 2022, 2023, 2024, 2025]):
+                            try:
+                                _v = int(_ws2.cell(_r, 4 + _i).value)
+                                _eff_hist[str(_yr)] = _v
+                            except (ValueError, TypeError):
+                                pass
+                        break
+            except Exception:
+                pass
+        # 2. HistoriqueEffectif (saisons > 2025)
+        from temple_project.apps.loges.models import HistoriqueEffectif as _HE
+        for _h in _HE.objects.filter(loge=loge).order_by('enregistre_le'):
+            _m, _y = _h.enregistre_le.month, _h.enregistre_le.year
+            _sai = _y if _m >= 9 else _y - 1
+            if _sai > 2025:
+                _eff_hist[str(_sai)] = _h.effectif_total
+        # 3. Effectif courant si pas encore dans l'historique
+        _sai_act = today.year if today.month >= 9 else today.year - 1
+        if str(_sai_act) not in _eff_hist and loge.effectif_total:
+            _eff_hist[str(_sai_act)] = loge.effectif_total
+
     return render(request, 'reservations/portail_loge.html', {
         'demande':               demande,
         'reservations':          reservations,
@@ -1378,6 +1425,7 @@ def portail_loge(request, token):
         'rites':                 Loge.RITE_CHOICES,
         'tarifs':                Parametres.get_instance(),
         'token':                 token,
+        'effectif_history_json': _json.dumps(_eff_hist),
     })
 
 
