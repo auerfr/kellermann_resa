@@ -10648,12 +10648,42 @@ def campagne_cotisations(request):
 @staff_required
 def campagne_cotisations_stats(request):
     """Tableau de suivi : emails envoyés vs effectifs mis à jour + historique."""
+    import os, re, unicodedata, warnings
     from .models import CampagneEnvoi
     from temple_project.apps.loges.models import HistoriqueEffectif
     from django.utils import timezone as _tz
     from datetime import timedelta
 
     loges = Loge.objects.filter(actif=True).order_by('type_loge', 'nom')
+
+    # ── Effectifs N-1 depuis le template trésorier (col J = 2025) ────────────
+    def _norm_s(s):
+        s = str(s or '').strip()
+        s = re.sub(r'\s*\([^)]+\)\s*$', '', s).strip()
+        s = ''.join(c for c in unicodedata.normalize('NFD', s)
+                    if unicodedata.category(c) != 'Mn')
+        return s.lower()
+
+    _tmpl_n1: dict = {}  # {nom_norm: effectif_2025}
+    try:
+        _tmpl_path = os.path.join(
+            str(settings.BASE_DIR), 'temple_project', 'fixtures', 'tresorier_base_2026.xlsx')
+        if os.path.exists(_tmpl_path):
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore')
+                _wb = openpyxl.load_workbook(_tmpl_path, read_only=True, data_only=True)
+            _ws = _wb['Synthèse 2026']
+            for _r in range(3, 60):
+                _nom = _ws.cell(_r, 3).value
+                if not _nom:
+                    continue
+                _v = _ws.cell(_r, 10).value  # col J = effectif 31/12/2025
+                try:
+                    _tmpl_n1[_norm_s(str(_nom))] = int(_v) if _v not in (None, '') else None
+                except (ValueError, TypeError):
+                    _tmpl_n1[_norm_s(str(_nom))] = None
+    except Exception:
+        pass  # template absent ou corrompu : on continue sans N-1
 
     # Dernier envoi par loge
     derniers_envois = {}
@@ -10675,20 +10705,13 @@ def campagne_cotisations_stats(request):
     recentes = []
     for loge in loges.filter(date_maj_effectif__gte=seuil_semaine).order_by('-date_maj_effectif'):
         hist = histo_par_loge.get(loge.pk, [])
-        apres  = loge.effectif_total
-        # Si au moins 2 entrées historiques : on connaît le avant/après
+        apres_hist = hist[0].effectif_total if hist else loge.effectif_total
+        # avant : HistoriqueEffectif si ≥2 entrées, sinon N-1 du template 2025
         if len(hist) >= 2:
             avant = hist[1].effectif_total
-            apres_hist = hist[0].effectif_total
-        elif len(hist) == 1:
-            # Première déclaration portail — pas de "avant" connu
-            avant = None
-            apres_hist = hist[0].effectif_total
         else:
-            # Mise à jour avant le déploiement de l'historique
-            avant = None
-            apres_hist = apres
-        delta = (apres_hist - avant) if avant is not None else None
+            avant = _tmpl_n1.get(_norm_s(loge.nom))
+        delta = (apres_hist - avant) if (avant is not None and apres_hist is not None) else None
         recentes.append({
             'loge': loge,
             'avant': avant,
@@ -10717,6 +10740,10 @@ def campagne_cotisations_stats(request):
         tendance = None
         if len(historique) >= 2:
             tendance = historique[0].effectif_total - historique[1].effectif_total
+        elif len(historique) == 1:
+            n1 = _tmpl_n1.get(_norm_s(loge.nom))
+            if n1 is not None:
+                tendance = historique[0].effectif_total - n1
 
         rows.append({
             'loge': loge,
