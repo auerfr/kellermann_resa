@@ -1915,6 +1915,22 @@ def portail_demande_modif(request, token):
     else:
         resa_obj = get_object_or_404(ReservationSalle, pk=resa_pk, loge=loge, statut='validee', date__gt=today)
 
+    # Bloquer si une demande est déjà en cours de traitement pour cette réservation
+    if resa_type == 'temple':
+        _existing = DemandeModificationReservation.objects.filter(
+            reservation=resa_obj, statut='attente'
+        ).first()
+    else:
+        _existing = DemandeModificationReservation.objects.filter(
+            reservation_salle=resa_obj, statut='attente'
+        ).first()
+    if _existing:
+        _lbl = "d'annulation" if _existing.type_demande == 'annulation' else "de déplacement"
+        messages.warning(request,
+            f"Une demande {_lbl} est déjà en cours de traitement pour cette réservation. "
+            f"Vous ne pouvez pas en soumettre une nouvelle tant qu'elle n'est pas traitée.")
+        return redirect('reservations:portail_loge', token=token)
+
     if request.method == 'POST':
         type_demande  = request.POST.get('type_demande', 'annulation')
         nouvelle_date = request.POST.get('nouvelle_date', '').strip() or None

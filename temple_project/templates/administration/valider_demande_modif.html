@@ -46,6 +46,29 @@
       </div>
     </div>
 
+    {% if autres_demandes_attente %}
+    <div class="alert mb-4" role="alert"
+         style="background:#FFF7ED;border:1px solid #F59E0B;border-left:4px solid #D97706;border-radius:8px;">
+      <div class="fw-semibold mb-1" style="color:#92400E;">
+        ⚠️ {{ autres_demandes_attente|length }} autre{{ autres_demandes_attente|length|pluralize }} demande{{ autres_demandes_attente|length|pluralize }} en attente pour cette réservation
+      </div>
+      <ul class="mb-0 mt-1 small" style="color:#78350F;">
+        {% for a in autres_demandes_attente %}
+        <li>
+          <strong>{{ a.get_type_demande_display }}</strong> — reçue le {{ a.created_at|date:"d/m/Y à H:i" }}
+          {% if a.loge %} · {{ a.loge }}{% endif %}
+          {% if a.motif %} — <em>{{ a.motif }}</em>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% if dmr.type_demande == 'annulation' %}
+      <div class="mt-2 small" style="color:#92400E;">
+        En acceptant cette annulation, {{ autres_demandes_attente|length|pluralize:"cette demande sera,ces demandes seront" }} automatiquement refusée{{ autres_demandes_attente|length|pluralize }} et la loge sera notifiée par email.
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+
     <form method="post">
       {% csrf_token %}
       <div class="card border-0 shadow-sm mb-4">

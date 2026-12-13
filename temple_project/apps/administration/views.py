@@ -448,9 +448,11 @@ def valider_demande_modif(request, pk):
 
         if decision == 'accepter':
             if dmr.type_demande == 'annulation':
-                # 1. Nullifier les FK des demandes sœurs avant la suppression de la réservation
-                #    (sans ça, la CASCADE les supprimerait aussi au moment du .delete())
+                # 1. Collecter les demandes sœurs pour notification avant de les refuser
                 if dmr.reservation_id:
+                    _soeurs = list(DemandeModificationReservation.objects.filter(
+                        reservation_id=dmr.reservation_id, statut='attente'
+                    ).exclude(pk=dmr.pk).select_related('loge'))
                     DemandeModificationReservation.objects.filter(
                         reservation_id=dmr.reservation_id, statut='attente'
                     ).exclude(pk=dmr.pk).update(
@@ -459,6 +461,9 @@ def valider_demande_modif(request, pk):
                         commentaire_admin="Réservation annulée via une autre demande simultanée."
                     )
                 elif dmr.reservation_salle_id:
+                    _soeurs = list(DemandeModificationReservation.objects.filter(
+                        reservation_salle_id=dmr.reservation_salle_id, statut='attente'
+                    ).exclude(pk=dmr.pk).select_related('loge'))
                     DemandeModificationReservation.objects.filter(
                         reservation_salle_id=dmr.reservation_salle_id, statut='attente'
                     ).exclude(pk=dmr.pk).update(
@@ -466,6 +471,23 @@ def valider_demande_modif(request, pk):
                         reservation_salle=None,
                         commentaire_admin="Réservation annulée via une autre demande simultanée."
                     )
+                else:
+                    _soeurs = []
+                # Notifier les loges dont la demande a été auto-refusée
+                for _soeur in _soeurs:
+                    _email_s = _soeur.loge.email if _soeur.loge else None
+                    if _email_s:
+                        send_mail_kellermann(
+                            subject="[Kellermann] Votre demande a été annulée automatiquement",
+                            message=(
+                                f"Bonjour,\n\n"
+                                f"Votre demande de {_soeur.get_type_demande_display().lower()} "
+                                f"a été automatiquement refusée car la réservation concernée "
+                                f"a été annulée suite à une autre demande.\n\n"
+                                f"Cordialement,\nL'équipe Kellermann"
+                            ),
+                            recipient_list=[_email_s],
+                        )
                 # 2. Garder les références, puis nullifier les FK du DMR principal
                 #    avant de supprimer la réservation — évite que la CASCADE supprime le DMR
                 resa_to_delete  = dmr.reservation
@@ -531,10 +553,20 @@ def valider_demande_modif(request, pk):
 
         return redirect('administration:tableau_de_bord')
 
+    # Autres demandes en attente pour la même réservation (avertissement admin)
+    _autres_qs = DemandeModificationReservation.objects.filter(statut='attente').exclude(pk=dmr.pk)
+    if dmr.reservation_id:
+        _autres_qs = _autres_qs.filter(reservation_id=dmr.reservation_id)
+    elif dmr.reservation_salle_id:
+        _autres_qs = _autres_qs.filter(reservation_salle_id=dmr.reservation_salle_id)
+    else:
+        _autres_qs = _autres_qs.none()
+
     return render(request, 'administration/valider_demande_modif.html', {
         'dmr': dmr,
         'resa': resa,
         'is_temple': is_temple,
+        'autres_demandes_attente': list(_autres_qs.select_related('loge')),
     })
 
 
