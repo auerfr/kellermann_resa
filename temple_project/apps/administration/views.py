@@ -6746,6 +6746,16 @@ def budget_simulation_export_tresorier(request):
         s = ''.join(c for c in unicodedata.normalize('NFD', s) if unicodedata.category(c) != 'Mn')
         return s.lower()
 
+    def _norm_tmpl(s):
+        """Normalise un nom de loge : sans accents, sans (GODF), traits d'union→espaces."""
+        s = str(s or '').strip()
+        s = re.sub(r'\s*\([^)]+\)\s*$', '', s).strip()
+        s = s.replace('-', ' ')
+        s = re.sub(r'\s+', ' ', s).strip()
+        s = ''.join(c for c in unicodedata.normalize('NFD', s)
+                    if unicodedata.category(c) != 'Mn')
+        return s.lower()
+
     # ── Paramètres simulation ─────────────────────────────────────────────────
     saison = int(request.GET.get('saison') or _annee_saison_courante())
     params = Parametres.get_instance()
@@ -7002,16 +7012,6 @@ def budget_simulation_export_tresorier(request):
     # ── Onglet Effectifs ──────────────────────────────────────────────────────
     # Colonnes du template : J(10)=2025, I(9)=2024, H(8)=2023, G(7)=2022, F(6)=2021, E(5)=2020, D(4)=2019
     # Construire un index depuis la feuille Synthèse 2026 du template : nom normalisé → (n1..n7)
-    def _norm_tmpl(s):
-        """Normalise comme _norm + trait d'union → espace."""
-        s = str(s or '').strip()
-        s = re.sub(r'\s*\([^)]+\)\s*$', '', s).strip()
-        s = s.replace('-', ' ')
-        s = re.sub(r'\s+', ' ', s).strip()
-        s = ''.join(c for c in unicodedata.normalize('NFD', s)
-                    if unicodedata.category(c) != 'Mn')
-        return s.lower()
-
     def _lookup_histo(nom, tmpl):
         k = _norm_tmpl(nom)
         if k in tmpl:
