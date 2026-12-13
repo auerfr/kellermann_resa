@@ -114,4 +114,5 @@ urlpatterns = [
     path("ag/<int:pk>/modifier/", views.ag_decision_form, name="ag_decision_modifier"),
     path("ag/<int:pk>/voter/", views.ag_decision_voter, name="ag_decision_voter"),
     path("ag/<int:pk>/activer-schema/", views.ag_activer_schema, name="ag_activer_schema"),
+    path("effectifs/evolution/", views.effectif_evolution, name="effectif_evolution"),
 ]

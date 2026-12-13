@@ -11093,3 +11093,117 @@ def campagne_message_libre_stats(request):
         'nb_contacte': nb_contacte,
         'nb_total': loges.count(),
     })
+
+
+def effectif_evolution(request):
+    """Page d'évolution des effectifs par année, obédience et type de loge."""
+    import json, os, warnings, unicodedata, re
+    import openpyxl
+    from datetime import date as _date
+    from django.conf import settings
+    from temple_project.apps.loges.models import Loge, HistoriqueEffectif
+
+    def _norm_ev(s):
+        s = str(s or '').strip()
+        s = re.sub(r'\s*\([^)]+\)\s*$', '', s).strip()
+        s = s.replace('-', ' ')
+        s = re.sub(r'\s+', ' ', s).strip()
+        s = ''.join(c for c in unicodedata.normalize('NFD', s)
+                    if unicodedata.category(c) != 'Mn')
+        return s.lower()
+
+    loges_qs = Loge.objects.filter(actif=True, membre_association=True).select_related('obedience')
+    loge_by_norm = {_norm_ev(l.nom): l for l in loges_qs}
+
+    def _find_loge(nom_str):
+        k = _norm_ev(nom_str)
+        if k in loge_by_norm:
+            return loge_by_norm[k]
+        k2 = re.sub(r'\s+\d+(?:eme?)?$', '', k).strip()
+        k2 = re.sub(r'\s+\d{1,2}(/\d{2})?$', '', k2).strip()
+        if k2 and k2 != k:
+            if k2 in loge_by_norm:
+                return loge_by_norm[k2]
+            for tk, tv in loge_by_norm.items():
+                if tk.startswith(k2):
+                    return tv
+        return None
+
+    ANNEES_TMPL = [2019, 2020, 2021, 2022, 2023, 2024, 2025]
+    COL_ANNEE   = {annee: 4 + i for i, annee in enumerate(ANNEES_TMPL)}
+
+    tmpl_data = {}  # loge_pk → {annee: effectif}
+    template_path = os.path.join(
+        str(settings.BASE_DIR), 'temple_project', 'fixtures', 'tresorier_base_2026.xlsx'
+    )
+    if os.path.exists(template_path):
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore')
+                _wb = openpyxl.load_workbook(template_path, data_only=True)
+            _ws = _wb['Synthèse 2026']
+            for r in range(3, 53):
+                nom_v = _ws.cell(r, 3).value
+                if not nom_v:
+                    continue
+                loge_obj = _find_loge(str(nom_v))
+                if not loge_obj:
+                    continue
+                effs = {}
+                for annee, col in COL_ANNEE.items():
+                    v = _ws.cell(r, col).value
+                    try:
+                        effs[annee] = int(v)
+                    except (ValueError, TypeError):
+                        pass
+                tmpl_data[loge_obj.pk] = effs
+        except Exception:
+            pass
+
+    # HistoriqueEffectif → {loge_pk: {saison: effectif}} (dernière valeur par saison)
+    histo_data = {}
+    for h in HistoriqueEffectif.objects.select_related('loge').order_by('enregistre_le'):
+        if not h.loge or not h.loge.membre_association:
+            continue
+        m, y = h.enregistre_le.month, h.enregistre_le.year
+        saison = y if m >= 9 else y - 1
+        histo_data.setdefault(h.loge_id, {})[saison] = h.effectif_total
+
+    today = _date.today()
+    saison_actuelle = today.year if today.month >= 9 else today.year - 1
+
+    all_annees_set = set(ANNEES_TMPL) | {saison_actuelle}
+    loge_data = []
+    for loge in loges_qs:
+        tmpl = tmpl_data.get(loge.pk, {})
+        histo = histo_data.get(loge.pk, {})
+        annees = {}
+        for a in ANNEES_TMPL:
+            if a in tmpl:
+                annees[str(a)] = tmpl[a]
+        for saison, eff in histo.items():
+            if saison > 2025:
+                annees[str(saison)] = eff
+                all_annees_set.add(saison)
+        if str(saison_actuelle) not in annees:
+            if loge.effectif_total:
+                annees[str(saison_actuelle)] = loge.effectif_total
+        if any(annees.values()):
+            loge_data.append({
+                'nom': loge.nom,
+                'type': loge.type_loge,
+                'type_label': 'Loges Bleues' if loge.type_loge == 'loge' else 'Hauts Grades',
+                'obedience': loge.obedience.nom if loge.obedience else 'Autre',
+                'annees': annees,
+            })
+
+    all_annees = sorted(all_annees_set)
+    obediences = sorted({d['obedience'] for d in loge_data})
+
+    return render(request, 'administration/effectif_evolution.html', {
+        'loge_data_json': json.dumps(loge_data, ensure_ascii=False),
+        'annees_json':    json.dumps(all_annees),
+        'obediences':     obediences,
+        'nb_loges':       len(loge_data),
+        'saison_actuelle': saison_actuelle,
+    })
