@@ -6900,7 +6900,7 @@ def budget_simulation_export_tresorier(request):
             cell.fill = _eff2026_fill
 
     # Pré-charger l'effectif 2026 par nom normalisé
-    _eff2026_by_nom: dict = {_norm(l.nom): l.effectif_total
+    _eff2026_by_nom: dict = {_norm_tmpl(l.nom): l.effectif_total
                              for l in Loge.objects.filter(actif=True, membre_association=True)}
 
     # ── Formats ───────────────────────────────────────────────────────────────
@@ -6934,7 +6934,7 @@ def budget_simulation_export_tresorier(request):
         typ  = loge_sim.get('type_loge', '')
 
         # M (13) : Effectif 2026 déclaré (depuis portail / admin)
-        eff26 = _eff2026_by_nom.get(_norm(str(nom_val)))
+        eff26 = _eff2026_by_nom.get(_norm_tmpl(str(nom_val)))
         if eff26 is not None:
             c13 = ws_syn.cell(r, 13, eff26)
             c13.number_format = '#,##0'
@@ -7002,6 +7002,30 @@ def budget_simulation_export_tresorier(request):
     # ── Onglet Effectifs ──────────────────────────────────────────────────────
     # Colonnes du template : J(10)=2025, I(9)=2024, H(8)=2023, G(7)=2022, F(6)=2021, E(5)=2020, D(4)=2019
     # Construire un index depuis la feuille Synthèse 2026 du template : nom normalisé → (n1..n7)
+    def _norm_tmpl(s):
+        """Normalise comme _norm + trait d'union → espace."""
+        s = str(s or '').strip()
+        s = re.sub(r'\s*\([^)]+\)\s*$', '', s).strip()
+        s = s.replace('-', ' ')
+        s = re.sub(r'\s+', ' ', s).strip()
+        s = ''.join(c for c in unicodedata.normalize('NFD', s)
+                    if unicodedata.category(c) != 'Mn')
+        return s.lower()
+
+    def _lookup_histo(nom, tmpl):
+        k = _norm_tmpl(nom)
+        if k in tmpl:
+            return tmpl[k]
+        k2 = re.sub(r'\s+\d+(?:eme?)?$', '', k).strip()
+        k2 = re.sub(r'\s+\d{1,2}(/\d{2})?$', '', k2).strip()
+        if k2 and k2 != k:
+            if k2 in tmpl:
+                return tmpl[k2]
+            for tk, tv in tmpl.items():
+                if tk.startswith(k2):
+                    return tv
+        return [None] * 7
+
     _tmpl_histo: dict = {}  # {nom_norm: [2025, 2024, 2023, 2022, 2021, 2020, 2019]}
     for _r in range(3, 60):
         _nom = ws_src.cell(_r, 3).value
@@ -7014,7 +7038,7 @@ def budget_simulation_export_tresorier(request):
                 _vals.append(int(_v) if _v not in (None, '') else None)
             except (ValueError, TypeError):
                 _vals.append(None)
-        _tmpl_histo[_norm(str(_nom))] = _vals
+        _tmpl_histo[_norm_tmpl(str(_nom))] = _vals
 
     from temple_project.apps.loges.models import HistoriqueEffectif
     ws_eff = wb.create_sheet('Effectifs')
@@ -7054,7 +7078,7 @@ def budget_simulation_export_tresorier(request):
 
     for ri, loge in enumerate(loges_eff, 2):
         hist    = histo_eff.get(loge.pk, [])
-        tmpl    = _tmpl_histo.get(_norm(loge.nom), [None]*7)
+        tmpl    = _lookup_histo(loge.nom, _tmpl_histo)
         cur     = loge.effectif_total
         # N-1 : HistoriqueEffectif si ≥2 entrées, sinon template 2025 (col J=10)
         prev    = hist[1].effectif_total if len(hist) >= 2 else tmpl[0]
@@ -10679,11 +10703,31 @@ def campagne_cotisations_stats(request):
 
     # ── Effectifs N-1 depuis le template trésorier (col J = 2025) ────────────
     def _norm_s(s):
+        """Normalise un nom de loge : sans accents, sans (GODF), traits d'union→espaces."""
         s = str(s or '').strip()
-        s = re.sub(r'\s*\([^)]+\)\s*$', '', s).strip()
+        s = re.sub(r'\s*\([^)]+\)\s*$', '', s).strip()   # retire (GODF) etc.
+        s = s.replace('-', ' ')                            # trait d'union → espace
+        s = re.sub(r'\s+', ' ', s).strip()
         s = ''.join(c for c in unicodedata.normalize('NFD', s)
-                    if unicodedata.category(c) != 'Mn')
+                    if unicodedata.category(c) != 'Mn')   # supprime diacritiques (è→e)
         return s.lower()
+
+    def _lookup_tmpl(nom, tmpl):
+        """Cherche la valeur dans le dict template avec fallback sur préfixe court."""
+        k = _norm_s(nom)
+        if k in tmpl:
+            return tmpl[k]
+        # Retire suffixes ordinaux et numériques ("18eme", "30", "04/14"…)
+        k2 = re.sub(r'\s+\d+(?:e(?:me)?|eme)?$', '', k).strip()
+        k2 = re.sub(r'\s+\d{1,2}(/\d{2})?$', '', k2).strip()
+        if k2 and k2 != k:
+            if k2 in tmpl:
+                return tmpl[k2]
+            # Préfixe : cherche la clé template qui commence par k2
+            for tk, tv in tmpl.items():
+                if tk.startswith(k2):
+                    return tv
+        return None
 
     _tmpl_n1: dict = {}  # {nom_norm: effectif_2025}
     try:
@@ -10731,7 +10775,7 @@ def campagne_cotisations_stats(request):
         if len(hist) >= 2:
             avant = hist[1].effectif_total
         else:
-            avant = _tmpl_n1.get(_norm_s(loge.nom))
+            avant = _lookup_tmpl(loge.nom, _tmpl_n1)
         delta = (apres_hist - avant) if (avant is not None and apres_hist is not None) else None
         recentes.append({
             'loge': loge,
@@ -10762,7 +10806,7 @@ def campagne_cotisations_stats(request):
         if len(historique) >= 2:
             tendance = historique[0].effectif_total - historique[1].effectif_total
         elif len(historique) == 1:
-            n1 = _tmpl_n1.get(_norm_s(loge.nom))
+            n1 = _lookup_tmpl(loge.nom, _tmpl_n1)
             if n1 is not None:
                 tendance = historique[0].effectif_total - n1
 
