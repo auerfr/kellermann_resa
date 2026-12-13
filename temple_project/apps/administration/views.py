@@ -6881,17 +6881,27 @@ def budget_simulation_export_tresorier(request):
             ws_p.cell(i, 2).fill = edit_fill
 
     # ── En-têtes nouvelles colonnes ligne 2 ──────────────────────────────────
-    #   M=13  N=14  O=15  P=16  Q=17  R=18  S=19  T=20  U=21
+    # Nouvelle disposition (+1 col effectif 2026 en M=13) :
+    #   M=13 Eff.2026  N=14 NbTenues  O=15 CasB€  P=16 CasB/fr  Q=17 CasB/fr/t
+    #   R=18 CasA€     S=19 CasA/fr   T=20 CasA/fr/t  U=21 ÉcartB  V=22 ÉcartA
     _hb = Font(bold=True, size=9)
     _hc = Alignment(horizontal='center', wrap_text=True)
     _new_hdrs = {
-        13: 'Nb\ntenues', 14: 'Cas B\nTotal (€)', 15: 'Cas B\n€/frère/an',
-        16: 'Cas B\n€/fr/tenue', 17: 'Cas A\nTotal (€)', 18: 'Cas A\n€/frère/an',
-        19: 'Cas A\n€/fr/tenue', 20: 'Écart\nCas B', 21: 'Écart\nCas A',
+        13: f'Effectif\n{saison}',
+        14: 'Nb\ntenues',  15: 'Cas B\nTotal (€)', 16: 'Cas B\n€/frère/an',
+        17: 'Cas B\n€/fr/tenue', 18: 'Cas A\nTotal (€)', 19: 'Cas A\n€/frère/an',
+        20: 'Cas A\n€/fr/tenue', 21: 'Écart\nCas B', 22: 'Écart\nCas A',
     }
+    _eff2026_fill = PatternFill('solid', fgColor='DBEAFE')  # bleu clair pour distinguer
     for ci, hdr in _new_hdrs.items():
         cell = ws_syn.cell(2, ci)
         cell.value = hdr; cell.font = _hb; cell.alignment = _hc
+        if ci == 13:
+            cell.fill = _eff2026_fill
+
+    # Pré-charger l'effectif 2026 par nom normalisé
+    _eff2026_by_nom: dict = {_norm(l.nom): l.effectif_total
+                             for l in Loge.objects.filter(actif=True, membre_association=True)}
 
     # ── Formats ───────────────────────────────────────────────────────────────
     euro_fmt  = '_-* #,##0.00_-;\\-* #,##0.00_-;_-* "-"??_-;_-@_-'
@@ -6901,7 +6911,7 @@ def budget_simulation_export_tresorier(request):
     FIRST_ROW, LAST_ROW = 3, 52
     for r in range(FIRST_ROW, LAST_ROW + 1):
         nom_val = ws_syn.cell(r, 3).value   # col C
-        k_val   = ws_syn.cell(r, 11).value  # col K
+        k_val   = ws_syn.cell(r, 11).value  # col K = cot unit
 
         # Toujours conserver la ligne ; chercher la correspondance simulation
         loge_sim = None
@@ -6923,59 +6933,70 @@ def budget_simulation_export_tresorier(request):
         nb_t = loge_sim.get('nb_tenues') or 0
         typ  = loge_sim.get('type_loge', '')
 
-        # M (13) : Nb tenues (toujours, même si 0)
-        ws_syn.cell(r, 13).value = nb_t if nb_t else None
+        # M (13) : Effectif 2026 déclaré (depuis portail / admin)
+        eff26 = _eff2026_by_nom.get(_norm(str(nom_val)))
+        if eff26 is not None:
+            c13 = ws_syn.cell(r, 13, eff26)
+            c13.number_format = '#,##0'
+            c13.fill = _eff2026_fill
+
+        # N (14) : Nb tenues (toujours, même si 0)
+        ws_syn.cell(r, 14).value = nb_t if nb_t else None
 
         if not nb_t:
             continue  # pas de tenue enregistrée : pas de formule
 
-        # N (14) : Cas B total
+        # O (15) : Cas B total — utilise M (effectif 2026) pour LB, N (tenues) pour HG
         if typ == 'loge':
-            ws_syn.cell(r, 14).value = f'=+J{r}*Parametres!$B$4'
+            ws_syn.cell(r, 15).value = f'=+M{r}*Parametres!$B$4'
         else:
-            ws_syn.cell(r, 14).value = f'=+M{r}*Parametres!$B$5'
+            ws_syn.cell(r, 15).value = f'=+N{r}*Parametres!$B$5'
 
-        # O (15) : Cas B €/frère/an
-        ws_syn.cell(r, 15).value = f'=+N{r}/J{r}'
+        # P (16) : Cas B €/frère/an
+        ws_syn.cell(r, 16).value = f'=+O{r}/M{r}'
 
-        # P (16) : Cas B €/frère/tenue
-        ws_syn.cell(r, 16).value = f'=+N{r}/J{r}/M{r}'
+        # Q (17) : Cas B €/frère/tenue
+        ws_syn.cell(r, 17).value = f'=+O{r}/M{r}/N{r}'
 
-        # Q (17) : Cas A total
+        # R (18) : Cas A total
         if typ == 'loge':
-            ws_syn.cell(r, 17).value = f'=+J{r}*M{r}*Parametres!$B$6'
+            ws_syn.cell(r, 18).value = f'=+M{r}*N{r}*Parametres!$B$6'
         else:
-            ws_syn.cell(r, 17).value = f'=+J{r}*M{r}*Parametres!$B$7'
+            ws_syn.cell(r, 18).value = f'=+M{r}*N{r}*Parametres!$B$7'
 
-        # R (18) : Cas A €/frère/an
-        ws_syn.cell(r, 18).value = f'=+Q{r}/J{r}'
+        # S (19) : Cas A €/frère/an
+        ws_syn.cell(r, 19).value = f'=+R{r}/M{r}'
 
-        # S (19) : Cas A €/frère/tenue
-        ws_syn.cell(r, 19).value = f'=+Q{r}/J{r}/M{r}'
+        # T (20) : Cas A €/frère/tenue
+        ws_syn.cell(r, 20).value = f'=+R{r}/M{r}/N{r}'
 
-        # T (20) : Écart Cas B vs actuel
-        ws_syn.cell(r, 20).value = f'=+N{r}-L{r}'
+        # U (21) : Écart Cas B vs cotisation actuelle (col L)
+        ws_syn.cell(r, 21).value = f'=+O{r}-L{r}'
 
-        # U (21) : Écart Cas A vs actuel
-        ws_syn.cell(r, 21).value = f'=+Q{r}-L{r}'
+        # V (22) : Écart Cas A vs cotisation actuelle
+        ws_syn.cell(r, 22).value = f'=+R{r}-L{r}'
 
-        for ci in range(14, 20):
+        for ci in range(15, 21):
             ws_syn.cell(r, ci).number_format = euro_fmt
-        for ci in [20, 21]:
+        for ci in [21, 22]:
             ws_syn.cell(r, ci).number_format = ecart_fmt
 
     # ── Ligne 53 : totaux colonnes ajoutées ──────────────────────────────────
     ws_syn.cell(53, 13).value = f'=SUM(M{FIRST_ROW}:M{LAST_ROW})'
+    ws_syn.cell(53, 13).fill = _eff2026_fill
+    ws_syn.cell(53, 13).number_format = '#,##0'
     ws_syn.cell(53, 14).value = f'=SUM(N{FIRST_ROW}:N{LAST_ROW})'
-    ws_syn.cell(53, 17).value = f'=SUM(Q{FIRST_ROW}:Q{LAST_ROW})'
-    ws_syn.cell(53, 20).value = f'=SUM(T{FIRST_ROW}:T{LAST_ROW})'
+    ws_syn.cell(53, 15).value = f'=SUM(O{FIRST_ROW}:O{LAST_ROW})'
+    ws_syn.cell(53, 18).value = f'=SUM(R{FIRST_ROW}:R{LAST_ROW})'
     ws_syn.cell(53, 21).value = f'=SUM(U{FIRST_ROW}:U{LAST_ROW})'
-    for ci in [14, 17, 20, 21]:
+    ws_syn.cell(53, 22).value = f'=SUM(V{FIRST_ROW}:V{LAST_ROW})'
+    for ci in [15, 18, 21, 22]:
         ws_syn.cell(53, ci).number_format = euro_fmt
 
     # ── Largeurs colonnes ajoutées ────────────────────────────────────────────
-    ws_syn.column_dimensions['M'].width = 8
-    for col in ['N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U']:
+    ws_syn.column_dimensions['M'].width = 11
+    ws_syn.column_dimensions['N'].width = 8
+    for col in ['O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V']:
         ws_syn.column_dimensions[col].width = 13
 
     # ── Onglet Effectifs ──────────────────────────────────────────────────────
