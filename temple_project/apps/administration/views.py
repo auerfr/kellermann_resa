@@ -6919,6 +6919,7 @@ def budget_simulation_export_tresorier(request):
 
     # ── Lignes de données (rows 3..52) — toutes les lignes conservées ─────────
     FIRST_ROW, LAST_ROW = 3, 52
+    matched_sim_keys: set = set()
     for r in range(FIRST_ROW, LAST_ROW + 1):
         nom_val = ws_syn.cell(r, 3).value   # col C
         k_val   = ws_syn.cell(r, 11).value  # col K = cot unit
@@ -6928,13 +6929,16 @@ def budget_simulation_export_tresorier(request):
         if nom_val and k_val not in (None, 0):
             nk = _norm(str(nom_val))
             loge_sim = sim_index.get(nk)
-            if not loge_sim:
+            if loge_sim:
+                matched_sim_keys.add(nk)
+            else:
                 # Tentative sans le suffixe de degré (" 04/14", " 18", " 30")
                 nk2 = re.sub(r'\s+\d{1,2}(/\d{2})?$', '', nk).strip()
                 if nk2 != nk:
                     for sk, sv in sim_index.items():
                         if nk2 and sk.startswith(nk2):
                             loge_sim = sv
+                            matched_sim_keys.add(sk)
                             break
 
         if not loge_sim:
@@ -6991,17 +6995,71 @@ def budget_simulation_export_tresorier(request):
         for ci in [21, 22]:
             ws_syn.cell(r, ci).number_format = ecart_fmt
 
-    # ── Ligne 53 : totaux colonnes ajoutées ──────────────────────────────────
-    ws_syn.cell(53, 13).value = f'=SUM(M{FIRST_ROW}:M{LAST_ROW})'
-    ws_syn.cell(53, 13).fill = _eff2026_fill
-    ws_syn.cell(53, 13).number_format = '#,##0'
-    ws_syn.cell(53, 14).value = f'=SUM(N{FIRST_ROW}:N{LAST_ROW})'
-    ws_syn.cell(53, 15).value = f'=SUM(O{FIRST_ROW}:O{LAST_ROW})'
-    ws_syn.cell(53, 18).value = f'=SUM(R{FIRST_ROW}:R{LAST_ROW})'
-    ws_syn.cell(53, 21).value = f'=SUM(U{FIRST_ROW}:U{LAST_ROW})'
-    ws_syn.cell(53, 22).value = f'=SUM(V{FIRST_ROW}:V{LAST_ROW})'
+    # ── Loges actives non trouvées dans le template : ajout en fin de Synthèse ──
+    unmatched = sorted(
+        [(k, sv) for k, sv in sim_index.items() if k not in matched_sim_keys],
+        key=lambda x: x[1].get('loge_nom', '')
+    )
+    nb_new = len(unmatched)
+    if nb_new:
+        ws_syn.insert_rows(LAST_ROW + 1, nb_new)
+        for i, (_, loge_sim_new) in enumerate(unmatched):
+            r = LAST_ROW + 1 + i
+            nom_new = loge_sim_new.get('loge_nom', '')
+            typ_new = loge_sim_new.get('type_loge', '')
+            nb_t_new = loge_sim_new.get('nb_tenues') or 0
+
+            ws_syn.cell(r, 3).value = nom_new
+            ws_syn.cell(r, 3).font = Font(size=10)
+            ws_syn.cell(r, 3).alignment = Alignment(horizontal='left')
+
+            cot_new = round(float(c_lb), 4) if c_lb and typ_new == 'loge' \
+                else (round(float(c_hg), 4) if c_hg else 0.0)
+            ws_syn.cell(r, 11).value = cot_new
+            ws_syn.cell(r, 11).number_format = '0.00'
+
+            eff26_new = _eff2026_by_nom.get(_norm_tmpl(nom_new))
+            if eff26_new:
+                _c13 = ws_syn.cell(r, 13, eff26_new)
+                _c13.number_format = '#,##0'
+                _c13.fill = _eff2026_fill
+
+            ws_syn.cell(r, 14).value = nb_t_new if nb_t_new else None
+
+            if nb_t_new:
+                if typ_new == 'loge':
+                    ws_syn.cell(r, 15).value = f'=+M{r}*Parametres!$B$4'
+                else:
+                    ws_syn.cell(r, 15).value = f'=+N{r}*Parametres!$B$5'
+                ws_syn.cell(r, 16).value = f'=+O{r}/M{r}'
+                ws_syn.cell(r, 17).value = f'=+O{r}/M{r}/N{r}'
+                if typ_new == 'loge':
+                    ws_syn.cell(r, 18).value = f'=+M{r}*N{r}*Parametres!$B$6'
+                else:
+                    ws_syn.cell(r, 18).value = f'=+M{r}*N{r}*Parametres!$B$7'
+                ws_syn.cell(r, 19).value = f'=+R{r}/M{r}'
+                ws_syn.cell(r, 20).value = f'=+R{r}/M{r}/N{r}'
+                ws_syn.cell(r, 21).value = f'=+O{r}-L{r}'
+                ws_syn.cell(r, 22).value = f'=+R{r}-L{r}'
+                for ci in range(15, 21):
+                    ws_syn.cell(r, ci).number_format = euro_fmt
+                for ci in [21, 22]:
+                    ws_syn.cell(r, ci).number_format = ecart_fmt
+
+    ACTUAL_LAST = LAST_ROW + nb_new
+    TOTALS_ROW = ACTUAL_LAST + 1
+
+    # ── Ligne totaux colonnes ajoutées (M-V) ─────────────────────────────────
+    ws_syn.cell(TOTALS_ROW, 13).value = f'=SUM(M{FIRST_ROW}:M{ACTUAL_LAST})'
+    ws_syn.cell(TOTALS_ROW, 13).fill = _eff2026_fill
+    ws_syn.cell(TOTALS_ROW, 13).number_format = '#,##0'
+    ws_syn.cell(TOTALS_ROW, 14).value = f'=SUM(N{FIRST_ROW}:N{ACTUAL_LAST})'
+    ws_syn.cell(TOTALS_ROW, 15).value = f'=SUM(O{FIRST_ROW}:O{ACTUAL_LAST})'
+    ws_syn.cell(TOTALS_ROW, 18).value = f'=SUM(R{FIRST_ROW}:R{ACTUAL_LAST})'
+    ws_syn.cell(TOTALS_ROW, 21).value = f'=SUM(U{FIRST_ROW}:U{ACTUAL_LAST})'
+    ws_syn.cell(TOTALS_ROW, 22).value = f'=SUM(V{FIRST_ROW}:V{ACTUAL_LAST})'
     for ci in [15, 18, 21, 22]:
-        ws_syn.cell(53, ci).number_format = euro_fmt
+        ws_syn.cell(TOTALS_ROW, ci).number_format = euro_fmt
 
     # ── Largeurs colonnes ajoutées ────────────────────────────────────────────
     ws_syn.column_dimensions['M'].width = 11
