@@ -6988,7 +6988,10 @@ def budget_simulation_export_tresorier(request):
         _vals = []
         for _ci in [10, 9, 8, 7, 6, 5, 4]:
             _v = ws_src.cell(_r, _ci).value
-            _vals.append(int(_v) if _v not in (None, '') else None)
+            try:
+                _vals.append(int(_v) if _v not in (None, '') else None)
+            except (ValueError, TypeError):
+                _vals.append(None)
         _tmpl_histo[_norm(str(_nom))] = _vals
 
     from temple_project.apps.loges.models import HistoriqueEffectif
