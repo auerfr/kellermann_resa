@@ -6977,6 +6977,83 @@ def budget_simulation_export_tresorier(request):
     for col in ['N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U']:
         ws_syn.column_dimensions[col].width = 13
 
+    # ── Onglet Effectifs ──────────────────────────────────────────────────────
+    from temple_project.apps.loges.models import HistoriqueEffectif
+    ws_eff = wb.create_sheet('Effectifs')
+    ws_eff.column_dimensions['A'].width = 36
+    ws_eff.column_dimensions['B'].width = 10
+    ws_eff.column_dimensions['C'].width = 14
+    ws_eff.column_dimensions['D'].width = 14
+    ws_eff.column_dimensions['E'].width = 10
+    ws_eff.column_dimensions['F'].width = 16
+    ws_eff.column_dimensions['G'].width = 16
+    ws_eff.column_dimensions['H'].width = 16
+
+    hdrs_eff = ['Atelier', 'Type', 'Effectif actuel', 'Effectif N-1', 'Évolution',
+                'Date MàJ', 'Décl. N-2', 'Décl. N-3']
+    _hb10 = Font(bold=True, size=10)
+    _ctr  = Alignment(horizontal='center')
+    for ci, h in enumerate(hdrs_eff, 1):
+        c = ws_eff.cell(1, ci, h)
+        c.font = _hb10
+        c.alignment = _ctr
+
+    # Pré-charger l'historique
+    histo_eff: dict = {}
+    for h in (HistoriqueEffectif.objects
+              .select_related('loge')
+              .order_by('loge_id', '-enregistre_le')):
+        lst = histo_eff.setdefault(h.loge_id, [])
+        if len(lst) < 4:
+            lst.append(h)
+
+    loges_eff = Loge.objects.filter(actif=True, membre_association=True).order_by('type_loge', 'nom')
+    _int_fmt = '#,##0'
+    _delta_fmt = '#,##0;[Red]-#,##0'
+    _date_fmt = 'DD/MM/YYYY'
+    total_lb_eff = total_hg_eff = 0
+
+    for ri, loge in enumerate(loges_eff, 2):
+        hist = histo_eff.get(loge.pk, [])
+        cur  = loge.effectif_total
+        prev = hist[1].effectif_total if len(hist) >= 2 else None
+        n2   = hist[2].effectif_total if len(hist) >= 3 else None
+        n3   = hist[3].effectif_total if len(hist) >= 4 else None
+        delta = (cur - prev) if prev is not None else None
+        type_label = 'Loge bleue' if loge.type_loge == 'loge' else 'Haut grade'
+
+        ws_eff.cell(ri, 1, loge.nom).alignment = Alignment(wrap_text=False)
+        ws_eff.cell(ri, 2, type_label).alignment = _ctr
+        ws_eff.cell(ri, 3, cur).number_format = _int_fmt
+        if prev is not None:
+            ws_eff.cell(ri, 4, prev).number_format = _int_fmt
+        if delta is not None:
+            c = ws_eff.cell(ri, 5, delta)
+            c.number_format = _delta_fmt
+        if loge.date_maj_effectif:
+            import datetime as _dt
+            d = loge.date_maj_effectif
+            if hasattr(d, 'date'):
+                d = d.date()
+            c = ws_eff.cell(ri, 6, d)
+            c.number_format = _date_fmt
+        if n2 is not None:
+            ws_eff.cell(ri, 7, n2).number_format = _int_fmt
+        if n3 is not None:
+            ws_eff.cell(ri, 8, n3).number_format = _int_fmt
+
+        if loge.type_loge == 'loge':
+            total_lb_eff += cur
+        else:
+            total_hg_eff += cur
+
+    # Ligne totaux
+    last_r = len(list(loges_eff)) + 2
+    ws_eff.cell(last_r, 1, 'TOTAL').font = _hb10
+    ws_eff.cell(last_r, 2, f'LB : {total_lb_eff} · HG : {total_hg_eff}').font = Font(bold=True, size=9)
+    ws_eff.cell(last_r, 3, total_lb_eff + total_hg_eff).font = _hb10
+    ws_eff.cell(last_r, 3).number_format = _int_fmt
+
     # ── Réponse HTTP ──────────────────────────────────────────────────────────
     response = HttpResponse(
         content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
@@ -10543,8 +10620,10 @@ def campagne_cotisations(request):
 
 @staff_required
 def campagne_cotisations_stats(request):
-    """Tableau de suivi : emails envoyés vs effectifs mis à jour."""
+    """Tableau de suivi : emails envoyés vs effectifs mis à jour + historique."""
     from .models import CampagneEnvoi
+    from temple_project.apps.loges.models import HistoriqueEffectif
+
     loges = Loge.objects.filter(actif=True).order_by('type_loge', 'nom')
 
     # Dernier envoi par loge
@@ -10552,6 +10631,19 @@ def campagne_cotisations_stats(request):
     for envoi in CampagneEnvoi.objects.select_related('loge').order_by('-date_envoi'):
         if envoi.loge_id not in derniers_envois:
             derniers_envois[envoi.loge_id] = envoi
+
+    # Historique effectifs par loge (5 derniers max)
+    histo_par_loge: dict = {}
+    for h in (HistoriqueEffectif.objects
+              .select_related('loge')
+              .order_by('loge_id', '-enregistre_le')):
+        lst = histo_par_loge.setdefault(h.loge_id, [])
+        if len(lst) < 5:
+            lst.append(h)
+
+    # Totaux LB / HG pour résumé
+    total_effectif_lb = sum(l.effectif_total for l in loges if l.type_loge == 'loge')
+    total_effectif_hg = sum(l.effectif_total for l in loges if l.type_loge == 'haut_grade')
 
     rows = []
     nb_envoye = nb_maj = 0
@@ -10564,12 +10656,21 @@ def campagne_cotisations_stats(request):
             nb_envoye += 1
         if maj_ok:
             nb_maj += 1
+
+        historique = histo_par_loge.get(loge.pk, [])
+        # Calcul tendance : diff entre la plus récente et la précédente entrée
+        tendance = None
+        if len(historique) >= 2:
+            tendance = historique[0].effectif_total - historique[1].effectif_total
+
         rows.append({
             'loge': loge,
             'dernier_envoi': dernier,
             'effectif': loge.effectif_total,
             'date_maj_effectif': loge.date_maj_effectif,
             'maj_ok': maj_ok,
+            'historique': historique,
+            'tendance': tendance,
         })
 
     return render(request, 'administration/campagne_cotisations_stats.html', {
@@ -10577,6 +10678,8 @@ def campagne_cotisations_stats(request):
         'nb_envoye': nb_envoye,
         'nb_maj': nb_maj,
         'nb_total': loges.count(),
+        'total_effectif_lb': total_effectif_lb,
+        'total_effectif_hg': total_effectif_hg,
     })
 
 

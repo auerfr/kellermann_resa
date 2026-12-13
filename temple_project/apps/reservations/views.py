@@ -1186,8 +1186,15 @@ def portail_loge(request, token):
             messages.error(request, "Les effectifs doivent être des nombres entiers.")
             return redirect('reservations:portail_loge', token=token)
         from django.utils import timezone as _tz
+        from temple_project.apps.loges.models import HistoriqueEffectif
         loge.date_maj_effectif = _tz.now()
         loge.save()
+        HistoriqueEffectif.objects.create(
+            loge=loge,
+            effectif_total=loge.effectif_total,
+            effectif_moyen_agapes=loge.effectif_moyen_agapes,
+            source='portail',
+        )
         messages.success(request, "Les informations de votre loge ont bien été mises à jour.")
         return redirect('reservations:portail_loge', token=token)
 

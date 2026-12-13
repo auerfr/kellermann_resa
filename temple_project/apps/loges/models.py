@@ -101,3 +101,26 @@ class Loge(models.Model):
 
     def __str__(self):
         return f"{self.nom} ({self.abreviation})" if self.abreviation else self.nom
+
+
+class HistoriqueEffectif(models.Model):
+    """Enregistre chaque mise à jour d'effectif d'une loge (portail ou admin)."""
+    SOURCE_CHOICES = [
+        ('portail', 'Portail loge'),
+        ('admin',   'Administration'),
+    ]
+    loge                  = models.ForeignKey(Loge, on_delete=models.CASCADE,
+                                              related_name='historique_effectifs')
+    effectif_total        = models.PositiveIntegerField()
+    effectif_moyen_agapes = models.PositiveIntegerField(default=0)
+    enregistre_le         = models.DateTimeField(auto_now_add=True)
+    source                = models.CharField(max_length=10, choices=SOURCE_CHOICES,
+                                             default='portail')
+
+    class Meta:
+        verbose_name        = "Historique effectif"
+        verbose_name_plural = "Historiques effectifs"
+        ordering            = ['-enregistre_le']
+
+    def __str__(self):
+        return f"{self.loge} — {self.effectif_total} ({self.enregistre_le:%d/%m/%Y})"
