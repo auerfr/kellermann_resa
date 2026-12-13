@@ -1404,13 +1404,12 @@ def portail_loge(request, token):
                             pass
             except Exception:
                 pass
-        # 2. HistoriqueEffectif (saisons > 2025)
+        # 2. HistoriqueEffectif (toutes saisons — écrase le template si plus récent)
         from temple_project.apps.loges.models import HistoriqueEffectif as _HE
         for _h in _HE.objects.filter(loge=loge).order_by('enregistre_le'):
             _m, _y = _h.enregistre_le.month, _h.enregistre_le.year
             _sai = _y if _m >= 9 else _y - 1
-            if _sai > 2025:
-                _eff_hist[str(_sai)] = _h.effectif_total
+            _eff_hist[str(_sai)] = _h.effectif_total
         # 3. Effectif courant si pas encore dans l'historique
         _sai_act = today.year if today.month >= 9 else today.year - 1
         if str(_sai_act) not in _eff_hist and loge.effectif_total:
