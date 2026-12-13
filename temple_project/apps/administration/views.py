@@ -6728,7 +6728,7 @@ def budget_simulation_pdf(request):
 
 @staff_required
 def budget_simulation_export_tresorier(request):
-    """Export Excel au format trésorier (base Synthèse 2026) + onglet Parametres + colonnes Cas A/B."""
+    """Export Excel au format trésorier (base Synthèse N) + onglet Parametres + colonnes Cas A/B."""
     import re, unicodedata, os, warnings
     from decimal import Decimal
     from openpyxl.utils import get_column_letter
@@ -6808,13 +6808,14 @@ def budget_simulation_export_tresorier(request):
         warnings.simplefilter('ignore')
         wb_src = openpyxl.load_workbook(template_path)
 
-    # Nouveau classeur : uniquement Synthèse 2026 + Parametres
+    # Nouveau classeur : uniquement Synthèse N + Parametres
     wb = openpyxl.Workbook()
     wb.remove(wb.active)
 
     # ── Copier Synthèse 2026 cellule par cellule ──────────────────────────────
+    _titre_syn = f'Synthèse {saison}'
     ws_src = wb_src['Synthèse 2026']
-    ws_syn = wb.create_sheet('Synthèse 2026')
+    ws_syn = wb.create_sheet(_titre_syn)
     for row in ws_src.iter_rows():
         for src_cell in row:
             dst_cell = ws_syn.cell(src_cell.row, src_cell.column)
@@ -6879,7 +6880,7 @@ def budget_simulation_export_tresorier(request):
         if i >= 4:  # lignes d'équilibre : surligner pour indiquer modifiables
             ws_p.cell(i, 2).fill = edit_fill
 
-    # ── En-têtes nouvelles colonnes ligne 2 (Synthèse 2026) ──────────────────
+    # ── En-têtes nouvelles colonnes ligne 2 ──────────────────────────────────
     #   M=13  N=14  O=15  P=16  Q=17  R=18  S=19  T=20  U=21
     _hb = Font(bold=True, size=9)
     _hc = Alignment(horizontal='center', wrap_text=True)
