@@ -6978,19 +6978,33 @@ def budget_simulation_export_tresorier(request):
         ws_syn.column_dimensions[col].width = 13
 
     # ── Onglet Effectifs ──────────────────────────────────────────────────────
+    # Colonnes du template : J(10)=2025, I(9)=2024, H(8)=2023, G(7)=2022, F(6)=2021, E(5)=2020, D(4)=2019
+    # Construire un index depuis la feuille Synthèse 2026 du template : nom normalisé → (n1..n7)
+    _tmpl_histo: dict = {}  # {nom_norm: [2025, 2024, 2023, 2022, 2021, 2020, 2019]}
+    for _r in range(3, 60):
+        _nom = ws_src.cell(_r, 3).value
+        if not _nom:
+            continue
+        _vals = []
+        for _ci in [10, 9, 8, 7, 6, 5, 4]:
+            _v = ws_src.cell(_r, _ci).value
+            _vals.append(int(_v) if _v not in (None, '') else None)
+        _tmpl_histo[_norm(str(_nom))] = _vals
+
     from temple_project.apps.loges.models import HistoriqueEffectif
     ws_eff = wb.create_sheet('Effectifs')
     ws_eff.column_dimensions['A'].width = 36
     ws_eff.column_dimensions['B'].width = 10
-    ws_eff.column_dimensions['C'].width = 14
-    ws_eff.column_dimensions['D'].width = 14
+    ws_eff.column_dimensions['C'].width = 16
+    ws_eff.column_dimensions['D'].width = 16
     ws_eff.column_dimensions['E'].width = 10
     ws_eff.column_dimensions['F'].width = 16
-    ws_eff.column_dimensions['G'].width = 16
-    ws_eff.column_dimensions['H'].width = 16
+    ws_eff.column_dimensions['G'].width = 14
+    ws_eff.column_dimensions['H'].width = 14
+    ws_eff.column_dimensions['I'].width = 14
 
-    hdrs_eff = ['Atelier', 'Type', 'Effectif actuel', 'Effectif N-1', 'Évolution',
-                'Date MàJ', 'Décl. N-2', 'Décl. N-3']
+    hdrs_eff = ['Atelier', 'Type', 'Effectif 2026', 'N-1 (2025)', 'Évolution',
+                'Date MàJ', 'N-2 (2024)', 'N-3 (2023)', 'N-4 (2022)']
     _hb10 = Font(bold=True, size=10)
     _ctr  = Alignment(horizontal='center')
     for ci, h in enumerate(hdrs_eff, 1):
@@ -6998,13 +7012,13 @@ def budget_simulation_export_tresorier(request):
         c.font = _hb10
         c.alignment = _ctr
 
-    # Pré-charger l'historique
+    # Pré-charger HistoriqueEffectif pour compléter si dispo (prioritaire sur template)
     histo_eff: dict = {}
     for h in (HistoriqueEffectif.objects
               .select_related('loge')
               .order_by('loge_id', '-enregistre_le')):
         lst = histo_eff.setdefault(h.loge_id, [])
-        if len(lst) < 4:
+        if len(lst) < 6:
             lst.append(h)
 
     loges_eff = Loge.objects.filter(actif=True, membre_association=True).order_by('type_loge', 'nom')
@@ -7014,12 +7028,15 @@ def budget_simulation_export_tresorier(request):
     total_lb_eff = total_hg_eff = 0
 
     for ri, loge in enumerate(loges_eff, 2):
-        hist = histo_eff.get(loge.pk, [])
-        cur  = loge.effectif_total
-        prev = hist[1].effectif_total if len(hist) >= 2 else None
-        n2   = hist[2].effectif_total if len(hist) >= 3 else None
-        n3   = hist[3].effectif_total if len(hist) >= 4 else None
-        delta = (cur - prev) if prev is not None else None
+        hist    = histo_eff.get(loge.pk, [])
+        tmpl    = _tmpl_histo.get(_norm(loge.nom), [None]*7)
+        cur     = loge.effectif_total
+        # N-1 : HistoriqueEffectif si ≥2 entrées, sinon template 2025 (col J=10)
+        prev    = hist[1].effectif_total if len(hist) >= 2 else tmpl[0]
+        n2      = hist[2].effectif_total if len(hist) >= 3 else tmpl[1]
+        n3      = hist[3].effectif_total if len(hist) >= 4 else tmpl[2]
+        n4      = hist[4].effectif_total if len(hist) >= 5 else tmpl[3]
+        delta   = (cur - prev) if (cur is not None and prev is not None) else None
         type_label = 'Loge bleue' if loge.type_loge == 'loge' else 'Haut grade'
 
         ws_eff.cell(ri, 1, loge.nom).alignment = Alignment(wrap_text=False)
@@ -7030,6 +7047,10 @@ def budget_simulation_export_tresorier(request):
         if delta is not None:
             c = ws_eff.cell(ri, 5, delta)
             c.number_format = _delta_fmt
+            if delta > 0:
+                c.font = Font(bold=True, color='006100')
+            elif delta < 0:
+                c.font = Font(bold=True, color='9C0006')
         if loge.date_maj_effectif:
             import datetime as _dt
             d = loge.date_maj_effectif
@@ -7041,6 +7062,8 @@ def budget_simulation_export_tresorier(request):
             ws_eff.cell(ri, 7, n2).number_format = _int_fmt
         if n3 is not None:
             ws_eff.cell(ri, 8, n3).number_format = _int_fmt
+        if n4 is not None:
+            ws_eff.cell(ri, 9, n4).number_format = _int_fmt
 
         if loge.type_loge == 'loge':
             total_lb_eff += cur
