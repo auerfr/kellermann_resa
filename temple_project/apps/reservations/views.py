@@ -1381,18 +1381,27 @@ def portail_loge(request, token):
                     _wb2 = _xl.load_workbook(_tmpl, data_only=True)
                 _ws2 = _wb2['Synthèse 2026']
                 _lnorm = _np(loge.nom)
+                # Fallback : sans suffixe ordinal / degré
+                _lnorm2 = _re2.sub(r'\s+\d+(?:eme?)?$', '', _lnorm).strip()
+                _lnorm2 = _re2.sub(r'\s+\d{1,2}(/\d{2})?$', '', _lnorm2).strip()
+                _best_row = None
                 for _r in range(3, 53):
                     _nv = _ws2.cell(_r, 3).value
                     if not _nv:
                         continue
-                    if _np(str(_nv)) == _lnorm:
-                        for _i, _yr in enumerate([2019, 2020, 2021, 2022, 2023, 2024, 2025]):
-                            try:
-                                _v = int(_ws2.cell(_r, 4 + _i).value)
-                                _eff_hist[str(_yr)] = _v
-                            except (ValueError, TypeError):
-                                pass
+                    _tnorm = _np(str(_nv))
+                    if _tnorm == _lnorm:
+                        _best_row = _r
                         break
+                    if _best_row is None and _lnorm2 and (_tnorm == _lnorm2 or _tnorm.startswith(_lnorm2)):
+                        _best_row = _r
+                if _best_row:
+                    for _i, _yr in enumerate([2019, 2020, 2021, 2022, 2023, 2024, 2025]):
+                        try:
+                            _v = int(_ws2.cell(_best_row, 4 + _i).value)
+                            _eff_hist[str(_yr)] = _v
+                        except (ValueError, TypeError):
+                            pass
             except Exception:
                 pass
         # 2. HistoriqueEffectif (saisons > 2025)
