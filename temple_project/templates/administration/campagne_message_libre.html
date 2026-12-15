@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+{% block title %}Messagerie libre — Kellermann{% endblock %}
+{% block content %}
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4">
+  <div>
+    <h1 class="h3 mb-0" style="color:#0F2137;">✉ Messagerie libre</h1>
+    <p class="text-muted small mb-0">Envoi d'un message personnalisé à une sélection d'ateliers (mot de passe, information, …)</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'administration:campagne_message_libre_stats' %}" class="btn btn-sm btn-outline-secondary">📊 Historique envois</a>
+    <a href="{% url 'administration:campagne_cotisations' %}" class="btn btn-sm btn-outline-secondary">← Campagne cotisations</a>
+  </div>
+</div>
+
+<form method="post" id="form-envoi">
+  {% csrf_token %}
+  <div class="row g-4">
+
+    {# ── Colonne gauche : paramètres + sélection loges ── #}
+    <div class="col-lg-6">
+
+      {# Message #}
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header py-2" style="background:#0F2137;color:#C8A84B;font-size:.85rem;font-weight:600;letter-spacing:.04em;">
+          RÉDIGER LE MESSAGE
+        </div>
+        <div class="card-body p-3">
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold small">Modèle rapide</label>
+            <select id="modele-select" class="form-select form-select-sm">
+              <option value="">— Partir d'un modèle —</option>
+              <option value="motdepasse">🔑 Envoi nouveau mot de passe (2027)</option>
+              <option value="info">ℹ Information générale</option>
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold small">Sujet <span class="text-danger">*</span></label>
+            <input type="text" name="sujet" id="inp-sujet" class="form-control"
+                   value="{{ default_sujet }}" required>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold small">Corps du message <span class="text-danger">*</span></label>
+            <textarea name="corps" id="inp-corps" class="form-control font-monospace"
+                      rows="12" required>{{ default_corps }}</textarea>
+            <div class="form-text">Double saut de ligne = nouveau paragraphe dans l'email.</div>
+          </div>
+
+          <div class="form-check mb-2">
+            <input type="checkbox" class="form-check-input" id="incl-portail" name="inclure_portail">
+            <label class="form-check-label small fw-semibold" for="incl-portail">
+              Inclure le lien portail personnalisé de chaque atelier
+            </label>
+            <div class="form-text ms-4">Un accès est créé automatiquement pour les ateliers qui n'en ont pas encore.</div>
+          </div>
+        </div>
+      </div>
+
+      {# Sélection loges bleues #}
+      <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header py-2 d-flex justify-content-between align-items-center"
+             style="background:#0F2137;color:#C8A84B;font-size:.85rem;font-weight:600;letter-spacing:.04em;">
+          <span>LOGES BLEUES ({{ loges_bleues|length }})</span>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm py-0 btn-outline-light" onclick="selAll('lb',true)">Tout</button>
+            <button type="button" class="btn btn-sm py-0 btn-outline-light" onclick="selAll('lb',false)">Aucune</button>
+          </div>
+        </div>
+        <div class="card-body p-2" style="max-height:260px;overflow-y:auto;">
+          {% for loge in loges_bleues %}
+          <div class="form-check form-check-sm py-1 border-bottom">
+            <input type="checkbox" class="form-check-input cb-lb" name="loge_pks"
+                   value="{{ loge.pk }}"
+                   {% if loge.membre_association %}checked{% endif %}
+                   id="lb{{ loge.pk }}">
+            <label class="form-check-label small" for="lb{{ loge.pk }}">
+              <strong>{{ loge.abreviation }}</strong> {{ loge.nom }}
+              {% if loge.email_operationnel %}
+                <span class="text-muted" style="font-size:11px;">— {{ loge.email_operationnel }}</span>
+              {% else %}
+                <span class="badge bg-danger" style="font-size:10px;">sans email</span>
+              {% endif %}
+            </label>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      {# Sélection hauts grades #}
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header py-2 d-flex justify-content-between align-items-center"
+             style="background:#374151;color:#C8A84B;font-size:.85rem;font-weight:600;letter-spacing:.04em;">
+          <span>HAUTS GRADES ({{ hauts_grades|length }})</span>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm py-0 btn-outline-light" onclick="selAll('hg',true)">Tout</button>
+            <button type="button" class="btn btn-sm py-0 btn-outline-light" onclick="selAll('hg',false)">Aucune</button>
+          </div>
+        </div>
+        <div class="card-body p-2" style="max-height:200px;overflow-y:auto;">
+          {% for loge in hauts_grades %}
+          <div class="form-check form-check-sm py-1 border-bottom">
+            <input type="checkbox" class="form-check-input cb-hg" name="loge_pks"
+                   value="{{ loge.pk }}"
+                   {% if loge.membre_association %}checked{% endif %}
+                   id="hg{{ loge.pk }}">
+            <label class="form-check-label small" for="hg{{ loge.pk }}">
+              <strong>{{ loge.abreviation }}</strong> {{ loge.nom }}
+              {% if loge.email_operationnel %}
+                <span class="text-muted" style="font-size:11px;">— {{ loge.email_operationnel }}</span>
+              {% else %}
+                <span class="badge bg-danger" style="font-size:10px;">sans email</span>
+              {% endif %}
+            </label>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <button type="submit" class="btn w-100 fw-bold"
+              style="background:#0F2137;color:#C8A84B;"
+              onclick="return confirm('Envoyer ce message à tous les ateliers cochés ?')">
+        ✉ Envoyer le message
+      </button>
+    </div>
+
+    {# ── Colonne droite : aperçu ── #}
+    <div class="col-lg-6">
+      <div class="card shadow-sm border-0" style="position:sticky;top:1rem;z-index:1;">
+        <div class="card-header py-2" style="background:#374151;color:white;font-size:.85rem;font-weight:600;letter-spacing:.04em;">
+          APERÇU DE L'EMAIL
+        </div>
+        <div class="card-body p-0">
+          <div style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#1a1a2e;">
+            {# Entête email #}
+            <div style="background:#0F2137;padding:14px 20px;">
+              <div style="color:#C8A84B;font-size:15px;font-weight:bold;">Temples François KELLERMANN</div>
+              <div id="prev-sujet" style="color:#9CA3AF;font-size:11px;margin-top:3px;">{{ default_sujet }}</div>
+            </div>
+            {# Corps #}
+            <div style="padding:20px;border:1px solid #e5e7eb;border-top:none;">
+              <p style="color:#374151;">Mon T:.C:.F:., ma T:.C:.S:.,</p>
+              <div id="prev-corps" style="color:#374151;line-height:1.6;">
+                {# pré-rempli par JS #}
+              </div>
+              <div id="prev-portail" style="display:none;text-align:center;margin:16px 0;">
+                <span style="display:inline-block;background:#0F2137;color:#C8A84B;
+                  padding:9px 20px;border-radius:4px;font-weight:bold;font-size:12px;">
+                  Accéder à votre espace portail
+                </span>
+                <div style="font-size:10px;color:#9CA3AF;margin-top:4px;">lien personnel généré à l'envoi</div>
+              </div>
+              <p style="margin-top:16px;font-size:12px;">
+                Fraternellement,<br>
+                <strong>Le conseil d'administration</strong><br>
+                <span style="color:#6B7280;">Association des utilisateurs Kellermann</span><br>
+                <span style="color:#9CA3AF;">Pour tout contact : onglet « Contact » du site.</span>
+              </p>
+            </div>
+            {# Pied #}
+            <div style="background:#F1F5F9;padding:8px 20px;border:1px solid #e5e7eb;
+              border-top:none;text-align:center;font-size:10px;color:#9CA3AF;border-radius:0 0 4px 4px;">
+              Association François KELLERMANN — 9 bis, rue Devilly — 57070 METZ
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Modèles rapides
+var MODELES = {
+  motdepasse: {
+    sujet: "[Kellermann] Nouveau mot de passe d’accès au site — 2027",
+    corps: "Comme annoncé, le mot de passe d’accès au site des Temples Kellermann a été renouvelé à compter du 1ᵉʳ janvier 2027.\n\nLe nouveau mot de passe est :\n\n[NOUVEAU_MDP]\n\nCe mot de passe est commun à l’ensemble des ateliers. Conservez-le précieusement et ne le diffusez qu’aux personnes habilitées au sein de votre atelier.\n\nPour accéder au site : kellermanadmin.eu.pythonanywhere.com\n\nEn cas de difficulté, utilisez l’onglet « Contact » du site."
+  },
+  info: {
+    sujet: "[Kellermann] Information — Ateliers",
+    corps: "Votre message ici.\n\nN’hésitez pas à nous contacter via l’onglet « Contact » du site pour toute question."
+  }
+};
+
+document.getElementById('modele-select').addEventListener('change', function() {
+  var m = MODELES[this.value];
+  if (!m) return;
+  document.getElementById('inp-sujet').value = m.sujet;
+  document.getElementById('inp-corps').value = m.corps;
+  updatePreview();
+  this.value = '';
+});
+
+function nl2p(text) {
+  return text.trim().split(/\n\n+/).filter(Boolean)
+    .map(function(p) { return '<p style="margin:0 0 10px;">' + p.trim().replace(/\n/g, '<br>') + '</p>'; })
+    .join('');
+}
+
+function updatePreview() {
+  var sujet = document.getElementById('inp-sujet').value;
+  var corps = document.getElementById('inp-corps').value;
+  document.getElementById('prev-sujet').textContent = sujet || '[Sujet]';
+  document.getElementById('prev-corps').innerHTML = nl2p(corps) || '<em style="color:#9CA3AF;">[Corps du message]</em>';
+}
+
+document.getElementById('inp-sujet').addEventListener('input', updatePreview);
+document.getElementById('inp-corps').addEventListener('input', updatePreview);
+
+document.getElementById('incl-portail').addEventListener('change', function() {
+  document.getElementById('prev-portail').style.display = this.checked ? 'block' : 'none';
+});
+
+function selAll(cls, state) {
+  document.querySelectorAll('.cb-' + cls).forEach(function(cb) { cb.checked = state; });
+}
+
+updatePreview();
+</script>
+{% endblock %}
