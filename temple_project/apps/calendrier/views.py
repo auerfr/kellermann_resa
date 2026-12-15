@@ -49,7 +49,7 @@ def api_evenements(request):
     # ── 1. Réservations de temples ────────────────────────────────────────────
     qs = Reservation.objects.select_related(
         "loge", "loge__obedience", "temple"
-    ).filter(date__gte=start, date__lte=end)
+    ).filter(date__gte=start, date__lte=end, statut__in=("validee", "attente"))
 
     if temple_id:
         qs = qs.filter(temple_id=temple_id)
