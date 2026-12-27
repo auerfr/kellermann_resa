@@ -62,3 +62,38 @@ body { background: #F8FAFC; font-family: -apple-system, BlinkMacSystemFont, "Seg
 .sig-dictee { display: flex; align-items: center; gap: .6rem; margin-bottom: .5rem; padding: .55rem .75rem;
   background: #e8f1fb; border: 1px solid #b6d4f2; border-radius: .6rem; font-size: .9rem; line-height: 1.3; color: #0f2137; }
 .sig-dictee-icone { font-size: 1.6rem; line-height: 1; }
+
+/* ── Optimisation mobile ───────────────────────────────────────────────── */
+/* iOS zoome sur tout champ de moins de 16 px : on l'évite partout sur téléphone et tablette. */
+@media (max-width: 991.98px) {
+  .form-control, .form-select, .form-control-sm, .form-select-sm { font-size: 16px; }
+  .btn-sm { padding: .45rem .75rem; }
+}
+/* Zones tactiles d'au moins 44 px. */
+.sig-zones .btn { min-height: 44px; display: inline-flex; align-items: center; }
+.sig-public .form-control, .sig-public .form-select { min-height: 44px; }
+/* Bouton photos : vrai bouton, champ fichier masqué mais accessible au clavier. */
+.sig-fichier { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.sig-btn-photos { min-height: 48px; display: flex; align-items: center; justify-content: center; font-weight: 600; }
+.sig-fichier:focus-visible + .sig-btn-photos { outline: 3px solid #86b7fe; outline-offset: 2px; }
+.sig-fichier:disabled + .sig-btn-photos { opacity: .5; pointer-events: none; }
+/* Bouton d'envoi toujours accessible en bas de l'écran. */
+.sig-envoi { position: sticky; bottom: 0; z-index: 5; margin: 0 -1.1rem; padding: .5rem 1.1rem calc(.6rem + env(safe-area-inset-bottom));
+  background: linear-gradient(rgba(255,255,255,0), #fff 35%); }
+.sig-public-main { padding-bottom: calc(2rem + env(safe-area-inset-bottom)); }
+/* Back-office : liste en cartes sur téléphone. */
+.sig-cartes { display: flex; flex-direction: column; gap: .5rem; }
+.sig-carte-sig { display: block; background: #fff; border-radius: 12px; padding: .7rem .85rem; color: inherit;
+  text-decoration: none; box-shadow: 0 1px 4px rgba(15,33,55,.08); border-left: 4px solid transparent; }
+.sig-carte-sig:active { background: #F1F5F9; }
+.sig-carte-sig.sig-ancien { border-left-color: #EAB308; background: #FEFCE8; }
+.sig-carte-num { font-weight: 600; color: #2563EB; font-size: .9rem; }
+.sig-carte-sujet { font-weight: 600; margin: .2rem 0; }
+.sig-carte-info { font-size: .82rem; color: #64748B; }
+.sig-historique-bloc > summary { cursor: pointer; }
+/* Barre de navigation compacte sur téléphone. */
+@media (max-width: 575.98px) {
+  .sig-nav { padding-top: .25rem; padding-bottom: .25rem; }
+  .sig-nav .navbar-brand { font-size: 1.05rem; margin-right: .25rem; }
+  .sig-nav .nav-link { padding: .4rem .45rem; font-size: .92rem; }
+}

@@ -13,7 +13,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 from . import mails, recette
 from .acces import administrateur_requis, consultation_requise
-from .forms import ParametresForm
+from .comptes import creer_membre
+from .forms import NouveauMembreForm, ParametresForm
 from .models import Lieu, MembreCA, ParametresSignalements, Signalement, Zone
 from .outils import url_absolue
 from .views_ca import rendu
@@ -134,7 +135,22 @@ def qr_definitif(request, format):
 @administrateur_requis
 def membres(request):
     liste = MembreCA.objects.select_related("user")
-    if request.method == "POST":
+    form_ajout = NouveauMembreForm(initial={"inviter": True})
+    if request.method == "POST" and request.POST.get("action") == "ajouter":
+        form_ajout = NouveauMembreForm(request.POST)
+        if form_ajout.is_valid():
+            d = form_ajout.cleaned_data
+            membre = creer_membre(d["nom_affiche"].strip(), d["fonction"].strip(), d["mail"], d["notifie_nouveaux"])
+            if not d["inviter"]:
+                messages.success(request, f"{membre} ajouté. Pensez à lui envoyer l'invitation.")
+            elif mails.mail_invitation(membre, url_absolue(request, "/")):
+                messages.success(request, f"{membre} ajouté ; invitation envoyée à {membre.mail}.")
+            else:
+                messages.warning(request, f"{membre} ajouté, mais l'invitation n'a pas pu être envoyée "
+                                          "(erreur inscrite dans le journal du serveur). Réessayez avec "
+                                          "« Renvoyer l'invitation ».")
+            return redirect("signalements:membres")
+    elif request.method == "POST":
         for m in liste:
             notifie = f"notifie_{m.pk}" in request.POST
             actif = f"actif_{m.pk}" in request.POST
@@ -143,7 +159,7 @@ def membres(request):
                 m.save(update_fields=["notifie_nouveaux", "actif"])
         messages.success(request, "Membres mis à jour.")
         return redirect("signalements:membres")
-    return rendu(request, "signalements/gestion/membres.html", {"liste": liste})
+    return rendu(request, "signalements/gestion/membres.html", {"liste": liste, "form_ajout": form_ajout})
 
 
 @require_POST

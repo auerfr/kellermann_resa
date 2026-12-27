@@ -6,17 +6,13 @@ from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.core.validators import validate_email
 from django.db import transaction
-from django.db.models import Q
 
 from signalements import mails
+from signalements.comptes import compte_en_conflit, nom_utilisateur
 from signalements.models import NOM_GROUPE_CA, MembreCA
 
 URL_SITE_DEFAUT = "https://kellermanadmin.eu.pythonanywhere.com"
 ENTETE = ["nom_affiche", "fonction", "mail", "notifie_nouveaux"]
-
-
-def nom_utilisateur(mail):
-    return f"ca.{mail.lower()}"
 
 
 class Command(BaseCommand):
@@ -74,10 +70,7 @@ class Command(BaseCommand):
                     continue
 
                 membre = MembreCA.objects.filter(user__username=nom_utilisateur(mail)).select_related("user").first()
-                conflits = User.objects.filter(Q(email__iexact=mail) | Q(username__iexact=nom_utilisateur(mail)))
-                if membre:
-                    conflits = conflits.exclude(pk=membre.user_id)
-                if conflits.exists():
+                if compte_en_conflit(mail, membre):
                     self.stderr.write(self.style.WARNING(
                         f"AVERTISSEMENT ligne {num} ignorée : l'adresse {mail} appartient déjà à un compte "
                         "existant qui n'a pas été créé par cette commande (compte administrateur ou autre). "

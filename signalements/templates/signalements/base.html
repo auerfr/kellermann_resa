@@ -2,30 +2,41 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  {% include "_head_meta.html" %}
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32.png">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+  <meta name="theme-color" content="#0F2137">
+  {% if not public %}
+  {# Back-office : « Ajouter à l'écran d'accueil » ouvre directement la liste, comme une application. #}
+  <link rel="manifest" href="{% static 'signalements/manifest.webmanifest' %}">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Signalements">
+  {% endif %}
   <title>{% block title %}Signalements{% endblock %} — Kellermann</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  {# Bootstrap servi par le site (plus rapide en 4G, aucune dépendance externe). #}
+  <link href="{% static 'signalements/vendor/bootstrap-5.3.3.min.css' %}" rel="stylesheet">
   <link href="{% static 'signalements/signalements.css' %}" rel="stylesheet">
 </head>
 <body class="{% if public %}sig-public{% else %}sig-ca{% endif %}">
 {% if params.en_recette %}
-  <div class="sig-bandeau-test" role="status">MODE TEST — module en cours de mise au point{% if not public %}, les signalements créés seront supprimés au passage en production{% endif %}</div>
+  <div class="sig-bandeau-test" role="status">MODE TEST<span class="d-none d-sm-inline"> — module en cours de mise au point</span>{% if not public %}<span class="d-none d-md-inline">, les signalements créés seront supprimés au passage en production</span>{% endif %}</div>
 {% endif %}
 {% if not public %}
-<nav class="navbar navbar-expand sig-nav px-3">
-  <a class="navbar-brand" href="{% if membre or est_admin %}{% url 'signalements:liste' %}{% else %}#{% endif %}">⚒ Signalements</a>
+<nav class="navbar navbar-expand sig-nav px-2 px-sm-3 flex-nowrap">
+  <a class="navbar-brand" href="{% if membre or est_admin %}{% url 'signalements:liste' %}{% else %}#{% endif %}">⚒<span class="d-none d-sm-inline"> Signalements</span></a>
   {% if membre or est_admin %}
-  <div class="navbar-nav ms-auto align-items-center flex-wrap gap-1">
+  <div class="navbar-nav ms-auto align-items-center flex-wrap justify-content-end gap-1">
     <a class="nav-link" href="{% url 'signalements:liste' %}">Liste <span class="badge bg-warning text-dark" title="Signalements ouverts">{{ nb_ouverts }}</span></a>
     <a class="nav-link" href="{% url 'signalements:lieux' %}">Lieux</a>
     {% if est_admin %}
       <a class="nav-link" href="{% url 'signalements:parametres' %}">Paramètres</a>
       <a class="nav-link" href="{% url 'signalements:membres' %}">Membres</a>
     {% endif %}
-    <span class="nav-link sig-qui">{% if membre %}{{ membre }}{% else %}{{ user.username }} (administrateur){% endif %}</span>
+    <span class="nav-link sig-qui d-none d-sm-inline">{% if membre %}{{ membre }}{% else %}{{ user.username }} (administrateur){% endif %}</span>
     <form method="post" action="{% url 'signalements:deconnexion' %}" class="d-inline">{% csrf_token %}
-      <button class="btn btn-sm btn-outline-light">Déconnexion</button></form>
+      <button class="btn btn-sm btn-outline-light" title="Déconnexion" aria-label="Déconnexion"><span class="d-none d-sm-inline">Déconnexion</span><span class="d-sm-none" aria-hidden="true">⏻</span></button></form>
   </div>
   {% endif %}
 </nav>
