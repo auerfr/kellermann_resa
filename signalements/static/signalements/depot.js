@@ -41,16 +41,18 @@
 })();
 
 /* Page publique de dépôt : photos redimensionnées dans le navigateur, envoi sans perte.
-   - validation du navigateur (required, minlength, maxlength) AVANT l'envoi ;
-   - photos : côté le plus long ≤ 1600 px, JPEG 0,8, orientation respectée (EXIF retiré) ;
-   - envoi via fetch : en cas d'erreur, les saisies et les photos restent dans la page.
+   - validation du navigateur (required, minlength, maxlength) AVANT l'envoi, avec retour
+     automatique sur le premier champ à corriger (iPhone compris) ;
+   - photos : côté le plus long ≤ 1280 px, JPEG 0,75, orientation respectée (EXIF retiré) ;
+     une vignette « préparation… » apparaît tout de suite et peut être retirée avant la fin ;
+   - envoi avec barre de progression : en cas d'erreur, les saisies et les photos restent dans la page.
    Sans JS, le formulaire s'envoie normalement et le serveur redimensionne. */
 (function () {
   "use strict";
   var form = document.getElementById("form-signalement");
-  if (!form || !window.fetch || !window.FormData || !window.Promise) { return; }
+  if (!form || !window.FormData || !window.Promise || !window.XMLHttpRequest) { return; }
 
-  var COTE_MAX = 1600, QUALITE = 0.8;
+  var COTE_MAX = 1280, QUALITE = 0.75;
   var max = parseInt(form.getAttribute("data-max-photos"), 10) || 0;
   var input = document.getElementById("id_photos");
   var apercus = document.getElementById("apercu-photos");
@@ -58,8 +60,11 @@
   var zoneErreurs = document.getElementById("erreurs-envoi");
   var bouton = form.querySelector("button[type=submit]");
   var libelleBouton = bouton.textContent;
-  var photos = [];       // { blob, url }
-  var traitements = 0;   // photos en cours de préparation
+  var progression = document.getElementById("progression-envoi");
+  // Chaque photo : { blob, url, prete } ; une photo retirée pendant sa préparation n'est jamais ajoutée.
+  var photos = [];
+
+  function enPreparation() { return photos.filter(function (p) { return !p.prete; }).length; }
 
   function decoder(fichier) {
     if (window.createImageBitmap) {
@@ -99,54 +104,63 @@
     });
   }
 
+  function retirer(p) {
+    var i = photos.indexOf(p);
+    if (i >= 0) { photos.splice(i, 1); }
+    if (p.url) { URL.revokeObjectURL(p.url); }
+    msgPhotos.textContent = "";
+    majApercus();
+  }
+
   function majApercus() {
     apercus.innerHTML = "";
     photos.forEach(function (p, i) {
       var div = document.createElement("div");
-      div.className = "sig-apercu";
-      var img = document.createElement("img");
-      img.src = p.url;
-      img.alt = "Photo " + (i + 1);
+      div.className = "sig-apercu" + (p.prete ? "" : " sig-prep");
+      if (p.prete) {
+        var img = document.createElement("img");
+        img.src = p.url;
+        img.alt = "Photo " + (i + 1);
+        div.appendChild(img);
+      } else {
+        div.appendChild(document.createTextNode("préparation…"));
+      }
       var suppr = document.createElement("button");
       suppr.type = "button";
       suppr.setAttribute("aria-label", "Retirer la photo " + (i + 1));
       suppr.textContent = "×";
-      suppr.addEventListener("click", function () {
-        URL.revokeObjectURL(p.url);
-        photos.splice(photos.indexOf(p), 1);
-        msgPhotos.textContent = "";
-        majApercus();
-      });
-      div.appendChild(img);
+      suppr.addEventListener("click", function () { retirer(p); });
       div.appendChild(suppr);
       apercus.appendChild(div);
     });
-    input.disabled = photos.length + traitements >= max;
+    input.disabled = photos.length >= max;
   }
 
   input.addEventListener("change", function () {
     var fichiers = Array.prototype.slice.call(input.files || []);
     input.value = "";  // les photos préparées sont envoyées à part
     msgPhotos.textContent = "";
-    var place = max - photos.length - traitements;
+    var place = Math.max(max - photos.length, 0);
     if (fichiers.length > place) {
-      msgPhotos.textContent = max + " photos maximum : " + (fichiers.length - Math.max(place, 0)) +
+      msgPhotos.textContent = max + " photos maximum : " + (fichiers.length - place) +
         " photo(s) n'ont pas été ajoutée(s).";
-      fichiers = fichiers.slice(0, Math.max(place, 0));
+      fichiers = fichiers.slice(0, place);
     }
     fichiers.forEach(function (f) {
-      traitements++;
-      majApercus();
+      var p = { blob: null, url: null, prete: false };
+      photos.push(p);
       redimensionner(f).then(function (blob) {
-        photos.push({ blob: blob, url: URL.createObjectURL(blob) });
+        if (photos.indexOf(p) < 0) { return; }  // retirée pendant la préparation
+        p.blob = blob;
+        p.url = URL.createObjectURL(blob);
+        p.prete = true;
       }).catch(function () {
+        if (photos.indexOf(p) >= 0) { photos.splice(photos.indexOf(p), 1); }
         msgPhotos.textContent = "La photo « " + f.name + " » n'a pas pu être lue (format non pris en charge, " +
           "par exemple HEIC). Choisissez une photo JPEG ou prenez-la depuis cette page.";
-      }).then(function () {
-        traitements--;
-        majApercus();
-      });
+      }).then(majApercus);
     });
+    majApercus();
   });
 
   function afficherErreurs(data) {
@@ -167,10 +181,39 @@
     afficherErreurs({ erreurs: ["L'envoi a échoué (connexion interrompue ?). Vos saisies et vos photos sont conservées : réessayez."] });
   }
 
+  // Champ invalide : message sous le champ, défilement et curseur dessus (l'iPhone ne le fait pas seul).
+  function signalerChampInvalide() {
+    var champ = form.querySelector(":invalid:not(fieldset)");
+    if (!champ) { return; }
+    var zone = form.querySelector('.sig-erreur[data-champ="' + champ.name + '"]');
+    if (zone) { zone.textContent = champ.validationMessage || "Merci de compléter ce champ."; }
+    champ.scrollIntoView({ behavior: "smooth", block: "center" });
+    champ.focus({ preventScroll: true });
+    if (form.reportValidity) { form.reportValidity(); }
+  }
+  form.addEventListener("input", function (e) {
+    var zone = e.target.name && form.querySelector('.sig-erreur[data-champ="' + e.target.name + '"]');
+    if (zone && e.target.checkValidity && e.target.checkValidity()) { zone.textContent = ""; }
+  });
+
+  function finEnvoi() {
+    bouton.disabled = false;
+    bouton.textContent = libelleBouton;
+    if (progression) { progression.classList.add("d-none"); }
+  }
+
+  function majProgression(pourcent, texte) {
+    bouton.textContent = texte;
+    if (!progression) { return; }
+    progression.classList.remove("d-none");
+    progression.firstElementChild.style.width = pourcent + "%";
+    progression.setAttribute("aria-valuenow", String(pourcent));
+  }
+
   form.addEventListener("submit", function (e) {
     e.preventDefault();
-    if (!form.checkValidity()) { form.reportValidity(); return; }
-    if (traitements > 0) {
+    if (!form.checkValidity()) { signalerChampInvalide(); return; }
+    if (enPreparation() > 0) {
       msgPhotos.textContent = "Préparation des photos en cours… réessayez dans un instant.";
       return;
     }
@@ -178,21 +221,24 @@
     donnees.delete("photos");
     photos.forEach(function (p, i) { donnees.append("photos", p.blob, "photo-" + (i + 1) + ".jpg"); });
     bouton.disabled = true;
-    bouton.textContent = "Envoi en cours…";
-    fetch(window.location.href, {
-      method: "POST", body: donnees, credentials: "same-origin",
-      headers: { "X-Requested-With": "fetch" }
-    }).then(function (r) {
-      return r.json().catch(function () { throw new Error("réponse"); });
-    }).then(function (data) {
+    majProgression(0, "Envoi en cours…");
+
+    var xhr = new XMLHttpRequest();
+    xhr.open("POST", window.location.href);
+    xhr.setRequestHeader("X-Requested-With", "fetch");
+    xhr.upload.addEventListener("progress", function (ev) {
+      if (!ev.lengthComputable) { return; }
+      var pc = Math.round(ev.loaded * 100 / ev.total);
+      majProgression(pc, pc < 100 ? "Envoi en cours… " + pc + " %" : "Enregistrement…");
+    });
+    xhr.onload = function () {
+      var data;
+      try { data = JSON.parse(xhr.responseText); } catch (err) { erreurReseau(); finEnvoi(); return; }
       if (data.ok) { window.location.href = data.redirect; return; }
       afficherErreurs(data);
-      bouton.disabled = false;
-      bouton.textContent = libelleBouton;
-    }).catch(function () {
-      erreurReseau();
-      bouton.disabled = false;
-      bouton.textContent = libelleBouton;
-    });
+      finEnvoi();
+    };
+    xhr.onerror = xhr.ontimeout = function () { erreurReseau(); finEnvoi(); };
+    xhr.send(donnees);
   });
 })();

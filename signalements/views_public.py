@@ -1,4 +1,7 @@
 """Page publique de dépôt (sans authentification)."""
+import logging
+import time
+
 from django.db import models, transaction
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
@@ -9,6 +12,9 @@ from . import mails, photos as photos_srv
 from .forms import SignalementForm
 from .models import Evenement, Lieu, ParametresSignalements, Signalement, Zone
 from .outils import hacher_ip, ip_client, url_absolue
+
+logger = logging.getLogger(__name__)
+SEUIL_LENTEUR_S = 5
 
 CLE_SESSION_RECETTE = "signalements_jeton_recette"
 CLE_SESSION_NUMEROS = "signalements_numeros"
@@ -54,6 +60,7 @@ def depot(request):
         url = reverse("signalements:merci_simple")
         return JsonResponse({"ok": True, "redirect": url}) if ajax else redirect(url)
 
+    debut = time.monotonic()
     erreurs = []
     statut_http = 400
     ip_hash = hacher_ip(ip_client(request))
@@ -76,6 +83,7 @@ def depot(request):
             except photos_srv.PhotoInvalide as exc:
                 erreurs.append(str(exc))
 
+    duree_photos = time.monotonic() - debut
     if not form.is_valid() or erreurs:
         if ajax:
             return JsonResponse({
@@ -99,7 +107,13 @@ def depot(request):
         Evenement.objects.create(signalement=signalement, type=Evenement.CREATION,
                                  texte="Signalement déposé depuis la page publique.")
 
+    avant_mail = time.monotonic()
     mails.mail_nouveau_signalement(signalement, url_absolue(request, "/"))
+    duree_totale = time.monotonic() - debut
+    if duree_totale > SEUIL_LENTEUR_S:
+        logger.warning("Signalements : dépôt %s traité en %.1f s côté serveur (photos %.1f s, mail %.1f s, "
+                       "%d photo(s)).", signalement.numero, duree_totale, duree_photos,
+                       time.monotonic() - avant_mail, len(donnees_photos))
 
     numeros = request.session.get(CLE_SESSION_NUMEROS, [])[-9:]
     request.session[CLE_SESSION_NUMEROS] = numeros + [signalement.numero]

@@ -1,5 +1,6 @@
 """Pages de gestion du module : administrateurs (is_staff) uniquement."""
 import io
+import logging
 import uuid
 
 import segno
@@ -13,9 +14,11 @@ from PIL import Image, ImageDraw, ImageFont
 from . import mails, recette
 from .acces import administrateur_requis, consultation_requise
 from .forms import ParametresForm
-from .models import Lieu, MembreCA, ParametresSignalements, Zone
+from .models import Lieu, MembreCA, ParametresSignalements, Signalement, Zone
 from .outils import url_absolue
 from .views_ca import rendu
+
+logger = logging.getLogger(__name__)
 
 
 def url_depot_test(request, params):
@@ -150,8 +153,11 @@ def inviter_membre(request, pk):
     if not membre.actif:
         messages.error(request, f"{membre} est inactif : réactivez-le avant de renvoyer l'invitation.")
     else:
-        mails.mail_invitation(membre, url_absolue(request, "/"))
-        messages.success(request, f"Invitation renvoyée à {membre}.")
+        if mails.mail_invitation(membre, url_absolue(request, "/")):
+            messages.success(request, f"Invitation renvoyée à {membre}.")
+        else:
+            messages.error(request, f"L'invitation à {membre} n'a pas pu être envoyée "
+                                    "(erreur inscrite dans le journal du serveur).")
     return redirect("signalements:membres")
 
 
@@ -231,4 +237,20 @@ def lieux(request):
     return rendu(request, "signalements/gestion/lieux.html", {
         "zones": Zone.objects.all(),
         "liste_lieux": Lieu.objects.select_related("zone").order_by("zone__ordre", "zone__nom", "nom"),
+    })
+
+
+# ── Suppression d'un signalement (administrateurs, avec confirmation) ──────
+
+@administrateur_requis
+def supprimer_signalement(request, pk):
+    s = get_object_or_404(Signalement, pk=pk)
+    if request.method == "POST" and request.POST.get("confirmation") == s.numero:
+        numero, nb_photos = s.numero, s.photos.count()
+        s.delete()  # photos, fichiers et historique compris
+        logger.warning("Signalements : %s supprimé par %s (%d photo(s)).", numero, request.user.username, nb_photos)
+        messages.success(request, f"Signalement {numero} supprimé définitivement.")
+        return redirect("signalements:liste")
+    return rendu(request, "signalements/gestion/supprimer.html", {
+        "s": s, "nb_photos": s.photos.count(), "nb_evenements": s.evenements.count(),
     })

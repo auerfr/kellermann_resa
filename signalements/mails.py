@@ -22,8 +22,24 @@ from .models import MembreCA, ParametresSignalements
 logger = logging.getLogger(__name__)
 
 
+class EchecEnvoi(list):
+    """Résultat d'un envoi qui a échoué (liste vide, mais distinguable de « rien à envoyer »)."""
+
+
+def _envoyer(sujet, corps, destinataires):
+    """Envoi réel : contrairement à l'usage par défaut, une erreur SMTP n'est pas avalée en silence,
+    elle est inscrite dans le journal d'erreurs du serveur et signalée à l'appelant."""
+    try:
+        send_mail_kellermann(subject=sujet, message=corps, recipient_list=destinataires, fail_silently=False)
+    except Exception:  # SMTP, réseau, configuration…
+        logger.exception("Signalements : échec d'envoi du mail « %s » à %s", sujet, ", ".join(destinataires))
+        return False
+    return True
+
+
 def envoyer_mail_metier(sujet, corps, destinataires):
-    """Envoie un mail métier, redirigé en mode recette. Retourne la liste effective des destinataires."""
+    """Envoie un mail métier, redirigé en mode recette. Retourne la liste effective des destinataires,
+    une liste vide s'il n'y avait rien à envoyer, ou EchecEnvoi() si l'envoi a échoué."""
     destinataires = [d for d in destinataires if d]
     if not destinataires:
         return []
@@ -36,13 +52,12 @@ def envoyer_mail_metier(sujet, corps, destinataires):
         corps = f"Destinataire réel en production : {', '.join(destinataires)}\n\n{corps}"
         sujet = f"[TEST] {sujet}"
         destinataires = recette
-    send_mail_kellermann(subject=sujet, message=corps, recipient_list=destinataires)
-    return destinataires
+    return destinataires if _envoyer(sujet, corps, destinataires) else EchecEnvoi()
 
 
 def envoyer_mail_compte(sujet, corps, destinataire):
-    """Invitation / mot de passe : jamais redirigé par le mode recette."""
-    send_mail_kellermann(subject=sujet, message=corps, recipient_list=[destinataire])
+    """Invitation / mot de passe : jamais redirigé par le mode recette. Retourne True si l'envoi a réussi."""
+    return _envoyer(sujet, corps, [destinataire])
 
 
 def _url(url_site, chemin):
@@ -127,7 +142,7 @@ def mail_invitation(membre, url_site):
         f"{_url(url_site, reverse('signalements:connexion'))}\n\n"
         f"{params.mail_signature}"
     )
-    envoyer_mail_compte("[Kellermann] Votre accès au suivi des signalements", corps, membre.mail)
+    return envoyer_mail_compte("[Kellermann] Votre accès au suivi des signalements", corps, membre.mail)
 
 
 def mail_mot_de_passe_oublie(membre, url_site):
@@ -140,4 +155,4 @@ def mail_mot_de_passe_oublie(membre, url_site):
         "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.\n\n"
         f"{params.mail_signature}"
     )
-    envoyer_mail_compte("[Kellermann] Définir votre mot de passe (signalements)", corps, membre.mail)
+    return envoyer_mail_compte("[Kellermann] Définir votre mot de passe (signalements)", corps, membre.mail)

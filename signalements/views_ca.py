@@ -228,7 +228,11 @@ def _assigner(request, s, nouveau):
                              ancienne_valeur=str(ancien) if ancien else None,
                              nouvelle_valeur=str(nouveau) if nouveau else None)
     envoyes = mails.mail_assignation(s, nouveau, request.membre_ca, url_absolue(request, "/"))
-    messages.success(request, "Assignation enregistrée" + (" ; un mail a été envoyé." if envoyes else "."))
+    if isinstance(envoyes, mails.EchecEnvoi):
+        messages.warning(request, "Assignation enregistrée, mais le mail n'a pas pu être envoyé "
+                                  "(erreur inscrite dans le journal du serveur).")
+    else:
+        messages.success(request, "Assignation enregistrée" + (" ; un mail a été envoyé." if envoyes else "."))
 
 
 @require_POST
@@ -270,7 +274,11 @@ def fermer(request, pk):
     Evenement.objects.create(signalement=s, auteur=request.membre_ca, type=Evenement.CLOTURE,
                              texte=s.message_cloture, ancienne_valeur=ancien, nouvelle_valeur="Fermé")
     envoyes = mails.mail_cloture(s)
-    messages.success(request, "Signalement fermé" + (" ; le déclarant a été prévenu par mail." if envoyes else "."))
+    if isinstance(envoyes, mails.EchecEnvoi):
+        messages.warning(request, "Signalement fermé, mais le mail au déclarant n'a pas pu être envoyé "
+                                  "(erreur inscrite dans le journal du serveur).")
+    else:
+        messages.success(request, "Signalement fermé" + (" ; le déclarant a été prévenu par mail." if envoyes else "."))
     return _retour(s)
 
 

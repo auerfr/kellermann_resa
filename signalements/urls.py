@@ -21,6 +21,7 @@ urlpatterns = [
     path("ca/signalements/<int:pk>/rouvrir/", views_ca.rouvrir, name="rouvrir"),
     path("ca/signalements/<int:pk>/corriger/", views_ca.corriger, name="corriger"),
     path("ca/signalements/<int:pk>/ajouter-lieu/", views_ca.ajouter_lieu, name="ajouter_lieu"),
+    path("ca/signalements/<int:pk>/supprimer/", views_gestion.supprimer_signalement, name="supprimer"),
     path("ca/signalements/lieux/", views_gestion.lieux, name="lieux"),
     path("ca/signalements/photos/<uuid:uuid>/", views_ca.photo, name="photo"),
 

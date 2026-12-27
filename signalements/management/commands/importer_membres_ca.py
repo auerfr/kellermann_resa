@@ -118,8 +118,10 @@ class Command(BaseCommand):
             elif not membre.actif:
                 self.stderr.write(f"{membre} est inactif : invitation non envoyée.")
             else:
-                mails.mail_invitation(membre, options["url_site"])
-                self.stdout.write(f"Invitation envoyée à {membre}.")
+                if mails.mail_invitation(membre, options["url_site"]):
+                    self.stdout.write(f"Invitation envoyée à {membre}.")
+                else:
+                    self.stderr.write(f"ÉCHEC de l'envoi de l'invitation à {membre} (voir le message ci-dessus).")
 
         self.stdout.write(self.style.SUCCESS(
             f"{prefixe}Terminé : {stats['crees']} créé(s), {stats['maj']} mis à jour, {stats['ignores']} ignoré(s)."))

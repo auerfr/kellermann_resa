@@ -1,0 +1,22 @@
+{% extends "signalements/base.html" %}
+{% block title %}Supprimer {{ s.numero }}{% endblock %}
+{% block content %}
+<a href="{% url 'signalements:fiche' s.pk %}" class="small">← Retour à la fiche</a>
+<div class="sig-carte mt-2" style="max-width:36rem">
+  <h1 class="h5 text-danger">Supprimer définitivement le signalement {{ s.numero }} ?</h1>
+  <ul class="small">
+    <li>Sujet : <strong>{{ s.sujet }}</strong></li>
+    <li>Déposé le {{ s.cree_le|date:"d/m/Y à H:i" }}, statut : {{ s.get_statut_display }}</li>
+    <li>{{ nb_photos }} photo{{ nb_photos|pluralize }} et {{ nb_evenements }} ligne{{ nb_evenements|pluralize }} d'historique seront aussi supprimées.</li>
+  </ul>
+  <p class="small mb-2"><strong>Cette action est irréversible</strong> et aucun mail n'est envoyé. Pour un signalement traité, préférez « Fermer ».</p>
+  <form method="post">{% csrf_token %}
+    <label for="id_confirmation" class="form-label small">Pour confirmer, tapez le numéro <code>{{ s.numero }}</code> :</label>
+    <input name="confirmation" id="id_confirmation" class="form-control mb-2" autocomplete="off" required pattern="{{ s.numero }}" placeholder="{{ s.numero }}">
+    <div class="d-flex gap-2">
+      <button class="btn btn-danger">Supprimer définitivement</button>
+      <a href="{% url 'signalements:fiche' s.pk %}" class="btn btn-outline-secondary">Annuler</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
