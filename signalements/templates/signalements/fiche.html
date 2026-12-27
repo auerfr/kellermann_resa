@@ -12,11 +12,24 @@
     <div class="sig-carte mb-3">
       <div class="small text-muted">Déposé le {{ s.cree_le|date:"d/m/Y à H:i" }}</div>
       <h2 class="h5 mt-1">{{ s.sujet }}</h2>
-      <div class="mb-2"><strong>Lieu :</strong> {{ s.lieu|default:"non précisé" }}</div>
+      <div class="mb-2"><strong>Lieu :</strong> {{ s.emplacement|default:"non précisé" }}</div>
+      {% if lieu_a_ajouter %}
+      <details class="mb-2 small">
+        <summary class="text-muted">Ce lieu n'est pas dans la liste proposée : l'ajouter</summary>
+        <form method="post" action="{% url 'signalements:ajouter_lieu' s.pk %}" class="d-flex flex-wrap gap-2 mt-2">{% csrf_token %}
+          <input name="nom" value="{{ lieu_a_ajouter }}" class="form-control form-control-sm" style="max-width:16rem" maxlength="100" required aria-label="Nom du lieu">
+          <select name="zone" class="form-select form-select-sm" style="max-width:12rem" aria-label="Zone">
+            <option value="">Toutes zones</option>
+            {% for z in zones %}<option value="{{ z.pk }}" {% if s.zone_id == z.pk %}selected{% endif %}>{{ z.nom }}</option>{% endfor %}
+          </select>
+          <button class="btn btn-sm btn-outline-secondary">Ajouter à la liste</button>
+        </form>
+      </details>
+      {% endif %}
       <div class="sig-description">{{ s.description|linebreaksbr }}</div>
       {% if photos %}
       <div class="sig-apercus mt-3">
-        {% for p in photos %}<a href="{% url 'signalements:photo' p.uuid %}" target="_blank" rel="noopener"><img src="{% url 'signalements:photo' p.uuid %}" alt="Photo {{ forloop.counter }}" loading="lazy"></a>{% endfor %}
+        {% for p in photos %}<a href="{% url 'signalements:photo' p.uuid %}" class="sig-photo-lien"><img src="{% url 'signalements:photo' p.uuid %}" alt="Photo {{ forloop.counter }}" loading="lazy"></a>{% endfor %}
       </div>
       {% endif %}
     </div>
@@ -59,14 +72,14 @@
       {% if s.est_ouvert %}
       <div class="sig-carte mb-3">
         <form method="post" action="{% url 'signalements:statut' s.pk %}" class="d-flex gap-2 mb-2">{% csrf_token %}
-          <select name="statut" class="form-select form-select-sm" aria-label="Statut">
+          <select name="statut" class="form-select form-select-sm" aria-label="Statut" data-auto-envoi>
             {% for v, l in form_statut.fields.statut.choices %}<option value="{{ v }}" {% if v == s.statut %}selected{% endif %}>{{ l }}</option>{% endfor %}
           </select>
-          <button class="btn btn-sm btn-outline-secondary text-nowrap">Changer le statut</button>
+          <noscript><button class="btn btn-sm btn-outline-secondary text-nowrap">Changer le statut</button></noscript>
         </form>
         <form method="post" action="{% url 'signalements:assigner' s.pk %}" class="d-flex gap-2 mb-2">{% csrf_token %}
           {{ form_assignation.membre }}
-          <button class="btn btn-sm btn-outline-secondary">Assigner</button>
+          <noscript><button class="btn btn-sm btn-outline-secondary">Assigner</button></noscript>
         </form>
         {% if s.assigne_a != membre %}
         <form method="post" action="{% url 'signalements:m_assigner' s.pk %}">{% csrf_token %}
@@ -106,7 +119,11 @@
         <summary class="small">Corriger le sujet ou le lieu</summary>
         <form method="post" action="{% url 'signalements:corriger' s.pk %}" class="mt-2">{% csrf_token %}
           <input name="sujet" class="form-control form-control-sm mb-2" value="{{ s.sujet }}" required minlength="3" maxlength="120" aria-label="Sujet">
-          <input name="lieu" class="form-control form-control-sm mb-2" value="{{ s.lieu|default:'' }}" maxlength="100" aria-label="Lieu" placeholder="Lieu">
+          <select name="zone" class="form-select form-select-sm mb-2" aria-label="Zone">
+            <option value="">Zone : non précisée</option>
+            {% for z in zones %}<option value="{{ z.pk }}" {% if s.zone_id == z.pk %}selected{% endif %}>{{ z.nom }}</option>{% endfor %}
+          </select>
+          <input name="lieu" class="form-control form-control-sm mb-2" value="{{ s.lieu|default:'' }}" maxlength="210" aria-label="Lieu" placeholder="Lieu">
           <button class="btn btn-sm btn-outline-secondary">Enregistrer</button>
         </form>
       </details>
@@ -115,4 +132,36 @@
     {% endif %}
   </div>
 </div>
+{% if est_admin %}
+<div class="text-end mt-2">
+  <a href="{% url 'signalements:supprimer' s.pk %}" class="btn btn-sm btn-outline-danger">Supprimer ce signalement…</a>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<div id="sig-visionneuse" class="sig-visionneuse" hidden role="dialog" aria-modal="true" aria-label="Photo">
+  <button type="button" class="sig-visionneuse-fermer" aria-label="Fermer">×</button>
+  <img alt="">
+</div>
+<script>
+(function () {
+  "use strict";
+  // Statut et assignation : un choix dans la liste est enregistré tout de suite.
+  document.querySelectorAll("[data-auto-envoi], select[name=membre]").forEach(function (sel) {
+    sel.addEventListener("change", function () { sel.form.submit(); });
+  });
+  // Photos : affichage en grand dans la page, fermeture par la croix, un toucher ou Échap.
+  var v = document.getElementById("sig-visionneuse"), img = v.querySelector("img");
+  function fermer() { v.hidden = true; img.removeAttribute("src"); document.body.style.overflow = ""; }
+  document.querySelectorAll(".sig-photo-lien").forEach(function (a) {
+    a.addEventListener("click", function (e) {
+      e.preventDefault();
+      img.src = a.href; img.alt = a.querySelector("img").alt;
+      v.hidden = false; document.body.style.overflow = "hidden";
+    });
+  });
+  v.addEventListener("click", fermer);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") { fermer(); } });
+})();
+</script>
 {% endblock %}

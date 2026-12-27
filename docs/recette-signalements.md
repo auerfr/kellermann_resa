@@ -43,12 +43,13 @@ Téléphone(s) utilisé(s) : ……………………………………………
 |---|---|---|---|
 | B1 | Touchez « Photos » : **prenez une photo** avec l'appareil photo. | Le téléphone propose « Prendre une photo » **et** « Photothèque / Galerie ». La vignette apparaît. | |
 | B2 | Ajoutez une 2ᵉ photo **choisie dans la galerie**. | Vignette ajoutée. | |
-| B3 | Ajoutez une 3ᵉ photo, puis essayez d'en ajouter une **4ᵉ**. | Message « 3 photos maximum … », la 4ᵉ n'est pas ajoutée. | |
+| B3 | Choisissez **6 photos d'un coup**, retirez-en une pendant qu'elle affiche « préparation… », puis rajoutez-en une. | Message « 3 photos maximum … » ; une photo retirée ne réapparaît jamais ; 3 vignettes au final. | |
 | B4 | Supprimez une vignette avec la croix rouge, puis rajoutez-en une. | La photo disparaît, on peut en remettre une. | |
 | B5 | Laissez le **Sujet vide** et touchez « Envoyer ». | Le téléphone signale le champ manquant ; **rien n'est envoyé** ; le texte déjà saisi **et les photos** sont toujours là. | |
 | B6 | Mettez une description de moins de 10 caractères et envoyez. | Même chose : refus clair, rien n'est perdu. | |
 | B7 | Sous « Description », vérifiez la ligne d'astuce, puis **dictez** une phrase avec le micro du clavier. | « Astuce : vous pouvez dicter avec le micro de votre clavier. » La dictée du clavier fonctionne. | |
-| B8 | Saisissez un lieu librement (« Cuisine »). | Champ texte libre (pas de liste de suggestions : c'est voulu). | |
+| B8 | Touchez une zone (« 1er étage »), puis choisissez un lieu dans la liste (si elle n'est pas vide) ; recommencez avec « Autre / je ne sais pas » et un lieu en texte libre. | La liste ne montre que les lieux de la zone ; le champ texte devient « Précision » quand un lieu est choisi ; la fiche affiche « zone — lieu — précision ». | |
+| B8 bis | Laissez le **Sujet vide** et touchez « Envoyer ». | La page revient sur le champ Sujet, avec un message dessous. | |
 | B9 | Remplissez correctement, avec **3 photos**, en **4G** (Wi-Fi coupé), et chronométrez l'envoi. | Envoi en **moins de 10 s**. | Durée : …… s |
 | B10 | Regardez l'écran de confirmation. | « Merci, votre signalement n° **K-TEST-NNNN** a bien été enregistré. » + bouton « Faire un autre signalement ». | |
 | B11 | Déposez un signalement **en laissant votre mail** (pour tester le mail de clôture), et un autre **sans aucune coordonnée**. | Les deux sont acceptés. | |
@@ -59,7 +60,8 @@ Téléphone(s) utilisé(s) : ……………………………………………
 |---|---|---|---|
 | C1 | Vérifiez la boîte des adresses de recette après un dépôt. | Mail `[TEST] [Kellermann] Nouveau signalement …` avec n°, sujet, lieu, début de description, nombre de photos et lien ; 1ʳᵉ ligne « Destinataire réel en production : … » (seulement les membres cochés « Reçoit les nouveaux signalements »). | |
 | C2 | Touchez le lien du mail **sans être connecté**. | Page de connexion, puis **ouverture directe de la fiche** après connexion. | |
-| C3 | Dans la fiche, ouvrez une photo. | Elle s'affiche en grand, **dans le bon sens**, et ne fait pas plus de 1600 px. | |
+| C3 | Dans la fiche, ouvrez une photo, puis touchez-la. | Elle s'affiche en grand **dans la page**, dans le bon sens ; un toucher (ou la croix) la referme. | |
+| C3 bis | Dans la fiche, changez le statut puis l'assigné dans les listes. | Enregistré dès le choix, sans bouton. | |
 | C4 | Téléchargez la photo et regardez ses informations (iPhone : « Infos » ; Android : « Détails »). | **Aucune position GPS** ni informations de l'appareil. | |
 | C5 | Copiez l'adresse d'une photo, ouvrez-la dans une **fenêtre de navigation privée**. | Pas de photo : redirection vers la connexion. | |
 | C6 | Ajoutez un **commentaire**. | Il apparaît dans l'historique avec **votre nom (fonction)** et l'heure ; **aucun mail** n'est envoyé. | |
@@ -84,6 +86,8 @@ Téléphone(s) utilisé(s) : ……………………………………………
 | D4 | Avec un **compte membre**, ouvrez `/ca/signalements/parametres/`. | « Accès refusé ». | |
 | D5 | Avec le **compte administrateur**, ouvrez une fiche. | Consultation possible, mais **aucun bouton de traitement** (commenter, assigner, fermer). | |
 | D6 | (Administrateur) Dans « Membres », décochez « Actif » pour un membre de test, puis essayez de vous connecter avec lui. | Connexion refusée ; il n'apparaît plus dans la liste d'assignation ; son nom reste dans l'historique. Recochez ensuite. | |
+| D7 | (Administrateur) Dans une fiche de test, « Supprimer ce signalement… », tapez un mauvais numéro, puis le bon. | Mauvais numéro : rien n'est supprimé. Bon numéro : signalement, photos et historique supprimés. Un membre du CA ne voit pas le bouton. | |
+| D8 | (Membre ou administrateur) Page « Lieux » : ajoutez un lieu ; depuis une fiche au lieu saisi librement, « l'ajouter » à la liste. | Le lieu apparaît ensuite dans la liste de la page de dépôt. | |
 
 ### E. Points vérifiés par les tests automatiques (rien à faire sur téléphone)
 

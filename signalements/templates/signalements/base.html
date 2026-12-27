@@ -18,6 +18,7 @@
   {% if membre or est_admin %}
   <div class="navbar-nav ms-auto align-items-center flex-wrap gap-1">
     <a class="nav-link" href="{% url 'signalements:liste' %}">Liste <span class="badge bg-warning text-dark" title="Signalements ouverts">{{ nb_ouverts }}</span></a>
+    <a class="nav-link" href="{% url 'signalements:lieux' %}">Lieux</a>
     {% if est_admin %}
       <a class="nav-link" href="{% url 'signalements:parametres' %}">Paramètres</a>
       <a class="nav-link" href="{% url 'signalements:membres' %}">Membres</a>

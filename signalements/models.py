@@ -107,6 +107,42 @@ class Compteur(models.Model):
         return cls.objects.get(cle=cle).valeur
 
 
+class Zone(models.Model):
+    """Grande zone du bâtiment (étage, extérieur…), proposée en premier sur la page de dépôt."""
+    nom = models.CharField(max_length=60, unique=True)
+    ordre = models.PositiveSmallIntegerField(default=0, help_text="Ordre d'affichage (croissant).")
+    actif = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["ordre", "nom"]
+        verbose_name = "Zone"
+
+    def __str__(self):
+        return self.nom
+
+
+class Lieu(models.Model):
+    """Endroit précis proposé dans la liste (salle, temple…). Sans zone : proposé pour toutes les zones."""
+    nom = models.CharField(max_length=100)
+    zone = models.ForeignKey(Zone, null=True, blank=True, on_delete=models.PROTECT, related_name="lieux",
+                             help_text="Vide : lieu sans étage (escalier, ascenseur…), proposé partout.")
+    actif = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["nom"]
+        verbose_name = "Lieu"
+
+    def __str__(self):
+        return f"{self.nom} ({self.zone})" if self.zone else self.nom
+
+    @classmethod
+    def existe(cls, nom, zone, exclure=None):
+        qs = cls.objects.filter(nom__iexact=(nom or "").strip(), zone=zone)
+        if exclure is not None:
+            qs = qs.exclude(pk=exclure.pk)
+        return qs.exists()
+
+
 class Signalement(models.Model):
     NOUVEAU, EN_COURS, EN_ATTENTE, FERME = "nouveau", "en_cours", "en_attente", "ferme"
     STATUT_CHOICES = [
@@ -120,7 +156,8 @@ class Signalement(models.Model):
     numero = models.CharField(max_length=20, unique=True)
     cree_le = models.DateTimeField(default=timezone.now, db_index=True)
     sujet = models.CharField(max_length=120)
-    lieu = models.CharField(max_length=100, blank=True, null=True)
+    zone = models.ForeignKey(Zone, null=True, blank=True, on_delete=models.PROTECT, related_name="signalements")
+    lieu = models.CharField(max_length=210, blank=True, null=True)
     description = models.TextField(max_length=4000)
     statut = models.CharField(max_length=12, choices=STATUT_CHOICES, default=NOUVEAU, db_index=True)
     assigne_a = models.ForeignKey(MembreCA, null=True, blank=True, on_delete=models.SET_NULL,
@@ -139,6 +176,11 @@ class Signalement(models.Model):
 
     def __str__(self):
         return f"{self.numero} — {self.sujet}"
+
+    @property
+    def emplacement(self):
+        """Zone et lieu en une ligne lisible, ex. « 1er étage — Temple A — près de l'orgue »."""
+        return " — ".join(x for x in (self.zone.nom if self.zone_id else None, self.lieu) if x)
 
     @property
     def est_ouvert(self):

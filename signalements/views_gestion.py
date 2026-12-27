@@ -1,5 +1,6 @@
 """Pages de gestion du module : administrateurs (is_staff) uniquement."""
 import io
+import logging
 import uuid
 
 import segno
@@ -11,11 +12,13 @@ from django.views.decorators.http import require_POST
 from PIL import Image, ImageDraw, ImageFont
 
 from . import mails, recette
-from .acces import administrateur_requis
+from .acces import administrateur_requis, consultation_requise
 from .forms import ParametresForm
-from .models import MembreCA, ParametresSignalements
+from .models import Lieu, MembreCA, ParametresSignalements, Signalement, Zone
 from .outils import url_absolue
 from .views_ca import rendu
+
+logger = logging.getLogger(__name__)
 
 
 def url_depot_test(request, params):
@@ -150,6 +153,104 @@ def inviter_membre(request, pk):
     if not membre.actif:
         messages.error(request, f"{membre} est inactif : réactivez-le avant de renvoyer l'invitation.")
     else:
-        mails.mail_invitation(membre, url_absolue(request, "/"))
-        messages.success(request, f"Invitation renvoyée à {membre}.")
+        if mails.mail_invitation(membre, url_absolue(request, "/")):
+            messages.success(request, f"Invitation renvoyée à {membre}.")
+        else:
+            messages.error(request, f"L'invitation à {membre} n'a pas pu être envoyée "
+                                    "(erreur inscrite dans le journal du serveur).")
     return redirect("signalements:membres")
+
+
+# ── Lieux (membres CA et administrateurs) ──────────────────────────────────
+
+def _entier(valeur, defaut=0):
+    try:
+        return max(0, min(int(valeur), 32767))
+    except (TypeError, ValueError):
+        return defaut
+
+
+def _zone_postee(valeur):
+    return Zone.objects.filter(pk=valeur).first() if (valeur or "").isdigit() else None
+
+
+@consultation_requise
+def lieux(request):
+    """Liste des zones et des lieux proposés sur la page de dépôt : ajout, renommage, désactivation."""
+    if request.method == "POST":
+        erreurs, modifs = [], 0
+        for z in Zone.objects.all():
+            nom = request.POST.get(f"zone_nom_{z.pk}", "").strip()[:60]
+            ordre = _entier(request.POST.get(f"zone_ordre_{z.pk}"), z.ordre)
+            actif = f"zone_actif_{z.pk}" in request.POST
+            if not nom:
+                erreurs.append(f"La zone « {z.nom} » doit garder un nom.")
+                continue
+            if nom.lower() != z.nom.lower() and Zone.objects.filter(nom__iexact=nom).exclude(pk=z.pk).exists():
+                erreurs.append(f"La zone « {nom} » existe déjà.")
+                continue
+            if (z.nom, z.ordre, z.actif) != (nom, ordre, actif):
+                z.nom, z.ordre, z.actif = nom, ordre, actif
+                z.save()
+                modifs += 1
+        for l in Lieu.objects.select_related("zone"):
+            nom = request.POST.get(f"lieu_nom_{l.pk}", "").strip()[:100]
+            zone = _zone_postee(request.POST.get(f"lieu_zone_{l.pk}"))
+            actif = f"lieu_actif_{l.pk}" in request.POST
+            if not nom:
+                erreurs.append(f"Le lieu « {l.nom} » doit garder un nom.")
+                continue
+            if Lieu.existe(nom, zone, exclure=l):
+                erreurs.append(f"Le lieu « {nom} » existe déjà dans cette zone.")
+                continue
+            if (l.nom, l.zone_id, l.actif) != (nom, zone.pk if zone else None, actif):
+                l.nom, l.zone, l.actif = nom, zone, actif
+                l.save()
+                modifs += 1
+
+        nouvelle_zone = request.POST.get("nouvelle_zone_nom", "").strip()[:60]
+        if nouvelle_zone:
+            if Zone.objects.filter(nom__iexact=nouvelle_zone).exists():
+                erreurs.append(f"La zone « {nouvelle_zone} » existe déjà.")
+            else:
+                ordre = _entier(request.POST.get("nouvelle_zone_ordre"),
+                                (Zone.objects.order_by("-ordre").values_list("ordre", flat=True).first() or 0) + 10)
+                Zone.objects.create(nom=nouvelle_zone, ordre=ordre)
+                modifs += 1
+        nouveau_lieu = request.POST.get("nouveau_lieu_nom", "").strip()[:100]
+        if nouveau_lieu:
+            zone = _zone_postee(request.POST.get("nouveau_lieu_zone"))
+            if Lieu.existe(nouveau_lieu, zone):
+                erreurs.append(f"Le lieu « {nouveau_lieu} » existe déjà dans cette zone.")
+            else:
+                Lieu.objects.create(nom=nouveau_lieu, zone=zone)
+                modifs += 1
+
+        for e in erreurs:
+            messages.error(request, e)
+        if modifs:
+            messages.success(request, f"{modifs} modification(s) enregistrée(s).")
+        elif not erreurs:
+            messages.info(request, "Aucune modification.")
+        return redirect("signalements:lieux")
+
+    return rendu(request, "signalements/gestion/lieux.html", {
+        "zones": Zone.objects.all(),
+        "liste_lieux": Lieu.objects.select_related("zone").order_by("zone__ordre", "zone__nom", "nom"),
+    })
+
+
+# ── Suppression d'un signalement (administrateurs, avec confirmation) ──────
+
+@administrateur_requis
+def supprimer_signalement(request, pk):
+    s = get_object_or_404(Signalement, pk=pk)
+    if request.method == "POST" and request.POST.get("confirmation") == s.numero:
+        numero, nb_photos = s.numero, s.photos.count()
+        s.delete()  # photos, fichiers et historique compris
+        logger.warning("Signalements : %s supprimé par %s (%d photo(s)).", numero, request.user.username, nb_photos)
+        messages.success(request, f"Signalement {numero} supprimé définitivement.")
+        return redirect("signalements:liste")
+    return rendu(request, "signalements/gestion/supprimer.html", {
+        "s": s, "nb_photos": s.photos.count(), "nb_evenements": s.evenements.count(),
+    })

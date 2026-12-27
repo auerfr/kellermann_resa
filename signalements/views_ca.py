@@ -13,9 +13,9 @@ from django.views.decorators.http import require_POST
 
 from . import mails
 from .acces import consultation_requise, est_administrateur, membre_actif, membre_requis
-from .forms import AssignationForm, ClotureForm, CommentaireForm, CorrectionForm, StatutForm
+from .forms import AjoutLieuForm, AssignationForm, ClotureForm, CommentaireForm, CorrectionForm, StatutForm
 from .jetons import generateur_jeton
-from .models import MembreCA, ParametresSignalements, Photo, Signalement, Evenement
+from .models import Lieu, MembreCA, ParametresSignalements, Photo, Signalement, Evenement, Zone
 from .outils import url_absolue
 
 DUREE_SESSION_MEMBRE = 180 * 24 * 3600  # 6 mois sur l'appareil
@@ -104,7 +104,7 @@ def mdp_termine(request):
 @consultation_requise
 def liste(request):
     params = ParametresSignalements.get()
-    qs = Signalement.objects.select_related("assigne_a").annotate(nb_photos=Count("photos"))
+    qs = Signalement.objects.select_related("assigne_a", "zone").annotate(nb_photos=Count("photos"))
     statut = request.GET.get("statut", "ouverts")
     if statut == "ouverts":
         qs = qs.filter(statut__in=Signalement.STATUTS_OUVERTS)
@@ -123,6 +123,14 @@ def liste(request):
     else:
         assigne = ""
 
+    zone = request.GET.get("zone", "")
+    if zone == "aucune":
+        qs = qs.filter(zone__isnull=True)
+    elif zone.isdigit():
+        qs = qs.filter(zone_id=int(zone))
+    else:
+        zone = ""
+
     q = request.GET.get("q", "").strip()
     if q:
         qs = qs.filter(Q(sujet__icontains=q) | Q(lieu__icontains=q) | Q(description__icontains=q)
@@ -131,7 +139,8 @@ def liste(request):
     seuil = timezone.now() - timezone.timedelta(days=params.seuil_anciennete_jours)
     return rendu(request, "signalements/liste.html", {
         "signalements": qs.order_by("-cree_le"),
-        "statut": statut, "assigne": assigne, "q": q, "seuil": seuil,
+        "statut": statut, "assigne": assigne, "zone": zone, "q": q, "seuil": seuil,
+        "zones": Zone.objects.all(),
         "statuts": Signalement.STATUT_CHOICES,
         "membres": MembreCA.objects.all(),
     })
@@ -139,7 +148,7 @@ def liste(request):
 
 @consultation_requise
 def fiche(request, pk):
-    s = get_object_or_404(Signalement.objects.select_related("assigne_a"), pk=pk)
+    s = get_object_or_404(Signalement.objects.select_related("assigne_a", "zone"), pk=pk)
     return rendu(request, "signalements/fiche.html", {
         "s": s,
         "photos": s.photos.all(),
@@ -149,6 +158,8 @@ def fiche(request, pk):
         "form_assignation": AssignationForm(initial={"membre": s.assigne_a_id}),
         "form_cloture": ClotureForm(),
         "form_correction": CorrectionForm(initial={"sujet": s.sujet, "lieu": s.lieu}),
+        "zones": Zone.objects.all(),
+        "lieu_a_ajouter": _lieu_a_ajouter(s),
     })
 
 
@@ -217,7 +228,11 @@ def _assigner(request, s, nouveau):
                              ancienne_valeur=str(ancien) if ancien else None,
                              nouvelle_valeur=str(nouveau) if nouveau else None)
     envoyes = mails.mail_assignation(s, nouveau, request.membre_ca, url_absolue(request, "/"))
-    messages.success(request, "Assignation enregistrée" + (" ; un mail a été envoyé." if envoyes else "."))
+    if isinstance(envoyes, mails.EchecEnvoi):
+        messages.warning(request, "Assignation enregistrée, mais le mail n'a pas pu être envoyé "
+                                  "(erreur inscrite dans le journal du serveur).")
+    else:
+        messages.success(request, "Assignation enregistrée" + (" ; un mail a été envoyé." if envoyes else "."))
 
 
 @require_POST
@@ -259,7 +274,11 @@ def fermer(request, pk):
     Evenement.objects.create(signalement=s, auteur=request.membre_ca, type=Evenement.CLOTURE,
                              texte=s.message_cloture, ancienne_valeur=ancien, nouvelle_valeur="Fermé")
     envoyes = mails.mail_cloture(s)
-    messages.success(request, "Signalement fermé" + (" ; le déclarant a été prévenu par mail." if envoyes else "."))
+    if isinstance(envoyes, mails.EchecEnvoi):
+        messages.warning(request, "Signalement fermé, mais le mail au déclarant n'a pas pu être envoyé "
+                                  "(erreur inscrite dans le journal du serveur).")
+    else:
+        messages.success(request, "Signalement fermé" + (" ; le déclarant a été prévenu par mail." if envoyes else "."))
     return _retour(s)
 
 
@@ -282,7 +301,7 @@ def rouvrir(request, pk):
 @require_POST
 @membre_requis
 def corriger(request, pk):
-    s = get_object_or_404(Signalement, pk=pk)
+    s = get_object_or_404(Signalement.objects.select_related("zone"), pk=pk)
     form = CorrectionForm(request.POST)
     if not form.is_valid():
         _erreurs(request, form)
@@ -295,6 +314,36 @@ def corriger(request, pk):
             setattr(s, champ, nouveau)
             Evenement.objects.create(signalement=s, auteur=request.membre_ca, type=Evenement.CORRECTION,
                                      texte=libelle, ancienne_valeur=ancien, nouvelle_valeur=nouveau)
-    s.save(update_fields=["sujet", "lieu"])
+    nouvelle_zone = form.cleaned_data["zone"]
+    if s.zone != nouvelle_zone:
+        Evenement.objects.create(signalement=s, auteur=request.membre_ca, type=Evenement.CORRECTION,
+                                 texte="Zone", ancienne_valeur=s.zone.nom if s.zone else None,
+                                 nouvelle_valeur=nouvelle_zone.nom if nouvelle_zone else None)
+        s.zone = nouvelle_zone
+    s.save(update_fields=["sujet", "lieu", "zone"])
     messages.success(request, "Sujet et lieu enregistrés.")
+    return _retour(s)
+
+
+def _lieu_a_ajouter(s):
+    """Lieu saisi en texte libre et absent de la liste : proposé à l'ajout depuis la fiche."""
+    if not s.lieu:
+        return None
+    nom = s.lieu.split(" — ")[0].strip()[:100]
+    if Lieu.existe(nom, s.zone) or Lieu.existe(nom, None):
+        return None
+    return nom
+
+
+@require_POST
+@consultation_requise
+def ajouter_lieu(request, pk):
+    """Ajoute à la liste des lieux un lieu saisi en texte libre (membres CA et administrateurs)."""
+    s = get_object_or_404(Signalement, pk=pk)
+    form = AjoutLieuForm(request.POST)
+    if form.is_valid():
+        lieu = Lieu.objects.create(nom=form.cleaned_data["nom"], zone=form.cleaned_data["zone"])
+        messages.success(request, f"« {lieu} » ajouté à la liste des lieux proposés.")
+    else:
+        _erreurs(request, form)
     return _retour(s)

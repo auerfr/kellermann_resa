@@ -1,7 +1,9 @@
 from django.apps import AppConfig
 
 # Préfixes d'URL gérés par le module : il fait son propre contrôle d'accès.
-PREFIXES_MODULE = ["/signalement/", "/ca/signalements/"]
+# « /signalement » (sans barre) est inclus pour que la redirection vers « /signalement/ »
+# ne passe pas par la page de connexion quand l'adresse est tapée à la main.
+PREFIXES_MODULE = ["/signalement", "/ca/signalements/"]
 
 
 class SignalementsConfig(AppConfig):

@@ -45,3 +45,16 @@ body { background: #F8FAFC; font-family: -apple-system, BlinkMacSystemFont, "Seg
 .sig-historique li.sig-ev-commentaire { border-left-color: var(--sig-or); }
 .sig-historique li.sig-ev-cloture { border-left-color: #16A34A; }
 .sig-ev-texte { background: #F8FAFC; border-radius: 6px; padding: .35rem .5rem; margin-top: .2rem; }
+
+.sig-zones { display: flex; flex-wrap: wrap; gap: .4rem; }
+.sig-zones .btn { border-radius: 999px; }
+
+.sig-visionneuse { position: fixed; inset: 0; z-index: 1050; background: rgba(0,0,0,.9);
+  display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.sig-visionneuse[hidden] { display: none; }
+.sig-visionneuse img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.sig-visionneuse-fermer { position: absolute; top: .5rem; right: .75rem; background: none; border: 0;
+  color: #fff; font-size: 2.5rem; line-height: 1; padding: .25rem .75rem; }
+.sig-apercu.sig-prep { display: flex; align-items: center; justify-content: center; font-size: .75rem;
+  color: #6c757d; background: #f1f3f5; }
+.sig-progression { height: 6px; }
