@@ -1,3 +1,112 @@
+/* Confort du déclarant : sujets en un toucher, brouillon conservé 24 h sur l'appareil,
+   coordonnées mémorisées si la personne le demande. Rien n'est envoyé ailleurs qu'au site. */
+(function () {
+  "use strict";
+  var form = document.getElementById("form-signalement");
+  if (!form) { return; }
+  var sujet = document.getElementById("id_sujet");
+  var description = document.getElementById("id_description");
+
+  // Sujets fréquents : remplissent le sujet (sans écraser un texte tapé), puis passent à la description.
+  var dernierChoix = "";
+  Array.prototype.forEach.call(document.querySelectorAll(".sig-sujet"), function (b) {
+    b.addEventListener("click", function () {
+      if (!sujet.value.trim() || sujet.value === dernierChoix) {
+        sujet.value = dernierChoix = b.getAttribute("data-sujet");
+        sujet.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      Array.prototype.forEach.call(document.querySelectorAll(".sig-sujet"), function (x) {
+        x.classList.toggle("actif", x === b);
+      });
+      description.focus({ preventScroll: true });
+      description.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  });
+
+  var stockage;
+  try { stockage = window.localStorage; stockage.setItem("sig-test", "1"); stockage.removeItem("sig-test"); }
+  catch (e) { return; }  // navigation privée stricte : pas de brouillon
+
+  var CLE_BROUILLON = "sig-brouillon", CLE_CONTACT = "sig-contact", DUREE = 24 * 3600 * 1000;
+  var CHAMPS = ["sujet", "lieu", "description", "contact_nom", "contact_tel", "contact_mail"];
+  var CONTACT = ["contact_nom", "contact_tel", "contact_mail"];
+  var memoriser = document.getElementById("memoriser-contact");
+  if (memoriser) { memoriser.closest(".sig-memoriser").classList.remove("d-none"); }
+
+  function lire(cle) { try { return JSON.parse(stockage.getItem(cle) || "null"); } catch (e) { return null; } }
+  function champ(nom) { return form.elements[nom]; }
+
+  // Coordonnées mémorisées : préremplies si les champs sont vides.
+  var contact = lire(CLE_CONTACT);
+  if (contact && memoriser) {
+    memoriser.checked = true;
+    CONTACT.forEach(function (n) { if (champ(n) && !champ(n).value && contact[n]) { champ(n).value = contact[n]; } });
+  }
+
+  // Brouillon : restauré seulement si la page arrive vide (pas après un renvoi du serveur).
+  var brouillon = lire(CLE_BROUILLON);
+  var pageVierge = ["sujet", "lieu", "description"].every(function (n) { return !champ(n) || !champ(n).value; });
+  if (brouillon && brouillon.v && Date.now() - brouillon.t < DUREE && pageVierge) {
+    var restaure = false;
+    CHAMPS.forEach(function (n) {
+      if (champ(n) && !champ(n).value && brouillon.v[n]) { champ(n).value = brouillon.v[n]; restaure = restaure || CONTACT.indexOf(n) < 0; }
+    });
+    if (brouillon.v.zone !== undefined) {
+      var r = form.querySelector('input[name="zone"][value="' + brouillon.v.zone + '"]');
+      if (r && !form.querySelector('input[name="zone"]:checked')) { r.checked = true; r.dispatchEvent(new Event("change", { bubbles: true })); }
+    }
+    if (brouillon.v.lieu_liste && champ("lieu_liste")) {
+      champ("lieu_liste").value = brouillon.v.lieu_liste;
+      champ("lieu_liste").dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    if (restaure) { document.getElementById("brouillon-restaure").classList.remove("d-none"); }
+  } else if (brouillon) {
+    stockage.removeItem(CLE_BROUILLON);
+  }
+
+  function enregistrer(e) {
+    if (e && e.target === memoriser) { return; }
+    var v = {};
+    CHAMPS.forEach(function (n) { if (champ(n)) { v[n] = champ(n).value; } });
+    var z = form.querySelector('input[name="zone"]:checked');
+    if (z) { v.zone = z.value; }
+    if (champ("lieu_liste")) { v.lieu_liste = champ("lieu_liste").value; }
+    // Pas de brouillon tant que rien n'est décrit (les coordonnées seules ne sont pas gardées ainsi).
+    if (v.sujet || v.lieu || v.description) {
+      stockage.setItem(CLE_BROUILLON, JSON.stringify({ t: Date.now(), v: v }));
+    } else {
+      stockage.removeItem(CLE_BROUILLON);
+    }
+    if (memoriser && memoriser.checked) {
+      var c = {};
+      CONTACT.forEach(function (n) { c[n] = champ(n).value; });
+      stockage.setItem(CLE_CONTACT, JSON.stringify(c));
+    }
+  }
+  form.addEventListener("input", enregistrer);
+  form.addEventListener("change", function (e) {
+    if (e.target === memoriser) {
+      if (!memoriser.checked) {
+        stockage.removeItem(CLE_CONTACT);
+        var b = lire(CLE_BROUILLON);
+        if (b && b.v) { CONTACT.forEach(function (n) { delete b.v[n]; }); stockage.setItem(CLE_BROUILLON, JSON.stringify(b)); }
+      } else {
+        enregistrer();
+      }
+      return;
+    }
+    enregistrer(e);
+  });
+
+  document.getElementById("effacer-brouillon").addEventListener("click", function () {
+    stockage.removeItem(CLE_BROUILLON);
+    window.location.reload();
+  });
+
+  // Appelé par l'envoi réussi : le brouillon n'a plus lieu d'être.
+  window.sigBrouillonEnvoye = function () { stockage.removeItem(CLE_BROUILLON); };
+})();
+
 /* Choix du lieu : la liste ne montre que les lieux de la zone cochée (et ceux « toutes zones »).
    Sans JS, la liste complète reste groupée par zone. */
 (function () {
@@ -234,7 +343,10 @@
     xhr.onload = function () {
       var data;
       try { data = JSON.parse(xhr.responseText); } catch (err) { erreurReseau(); finEnvoi(); return; }
-      if (data.ok) { window.location.href = data.redirect; return; }
+      if (data.ok) {
+        if (window.sigBrouillonEnvoye) { window.sigBrouillonEnvoye(); }
+        window.location.href = data.redirect; return;
+      }
       afficherErreurs(data);
       finEnvoi();
     };

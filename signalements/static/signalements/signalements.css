@@ -97,3 +97,9 @@ body { background: #F8FAFC; font-family: -apple-system, BlinkMacSystemFont, "Seg
   .sig-nav .navbar-brand { font-size: 1.05rem; margin-right: .25rem; }
   .sig-nav .nav-link { padding: .4rem .45rem; font-size: .92rem; }
 }
+
+/* Sujets fréquents en un toucher */
+.sig-sujets { display: flex; flex-wrap: wrap; gap: .35rem; padding-top: .45rem; }
+.sig-sujet { flex: 0 0 auto; border: 1px solid #CBD5E1; background: #F8FAFC; color: #0F2137; border-radius: 999px;
+  padding: .35rem .7rem; font-size: .85rem; min-height: 38px; white-space: nowrap; }
+.sig-sujet.actif { background: #0F2137; color: #fff; border-color: #0F2137; }

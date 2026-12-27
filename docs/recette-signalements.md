@@ -56,6 +56,9 @@ Une nouvelle version a été déployée le 27/12/2026 au soir : les lignes marqu
 | B9 | Remplissez correctement, avec **3 photos**, en **4G** (Wi-Fi coupé), et chronométrez l'envoi. | Envoi en **moins de 10 s**. | **KO** : environ 20 s en 4G avec 3 photos (Gaétan, K-TEST-0006 et 0007). Photos allégées et barre de progression ajoutées le 27/12 au soir : **à refaire, en notant la durée et où la barre traîne** |
 | B10 | Regardez l'écran de confirmation. | « Merci, votre signalement n° **K-TEST-NNNN** a bien été enregistré. » + bouton « Faire un autre signalement ». | OK (Gaétan, iPhone 12) |
 | B11 | Déposez un signalement **en laissant votre mail** (pour tester le mail de clôture), et un autre **sans aucune coordonnée**. | Les deux sont acceptés. | OK (Gaétan) : avec mail K-TEST-0003, 0004, 0005 ; sans coordonnées K-TEST-0002 |
+| B12 | Touchez une pastille de sujet (« Éclairage »), puis une autre. | Le sujet se remplit (sans écraser un sujet déjà tapé) et le curseur passe à la description. | **À faire** |
+| B13 | Commencez un signalement, fermez la page, rouvrez le lien. | La saisie revient avec « Votre saisie précédente a été restaurée » ; « Tout effacer » vide le formulaire. Après un envoi réussi, plus rien n'est restauré. | **À faire** |
+| B14 | Cochez « Mémoriser mes coordonnées sur ce téléphone », envoyez, puis rouvrez le formulaire ; décochez ensuite. | Coordonnées préremplies au retour ; plus rien une fois décoché. | **À faire** |
 
 ### C. Mails et back-office
 
@@ -116,7 +119,7 @@ Retours de la première passe (Gaétan, 27/12/2026) et suites données :
 | Photo ouverte dans un nouvel onglet, sans retour | Affichage dans la page (C3). |
 | Sujet et lieu en double sur K-TEST-0002 | Pas reproduit ; le site ne peut pas dupliquer un texte : probablement la dictée ou la saisie prédictive de l'iPhone. À surveiller. |
 
-Version suivante : ajout d'un membre depuis la page Membres (D9), affichage mobile retravaillé (liste en cartes, historique replié, bouton d'envoi toujours visible, icône d'écran d'accueil C17).
+Version suivante : sujets en un toucher, brouillon conservé 24 h et coordonnées mémorisables (B12 à B14), ajout d'un membre depuis la page Membres (D9), affichage mobile retravaillé (liste en cartes, historique replié, bouton d'envoi toujours visible, icône d'écran d'accueil C17).
 
 Ajouts de la version du 27/12 au soir : choix zone / lieu et page « Lieux » (B8, D8), suppression par un administrateur (D7), encadré de dictée (B7).
 

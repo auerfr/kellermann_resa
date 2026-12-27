@@ -81,6 +81,8 @@ class MobileTests(BaseSignalements):
         self.assertNotContains(r, "cdn.jsdelivr.net")
         self.assertNotContains(r, "manifest.webmanifest")
         self.assertContains(r, 'class="sig-envoi"')
+        self.assertContains(r, 'data-sujet="Fuite d&#x27;eau"')
+        self.assertContains(r, 'id="memoriser-contact"')
         r = self.client.get("/ca/signalements/connexion/")
         self.assertContains(r, "signalements/manifest.webmanifest")
 
