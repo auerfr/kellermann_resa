@@ -1,5 +1,4 @@
-import django.db.models.deletion
-from django.db import migrations, models
+from django.db import migrations
 
 
 class Migration(migrations.Migration):
@@ -8,17 +7,7 @@ class Migration(migrations.Migration):
         ('administration', '0026_campagne_envoi'),
     ]
 
-    operations = [
-        migrations.AddField(
-            model_name='parametres',
-            name='schema_actif',
-            field=models.ForeignKey(
-                blank=True,
-                help_text='Schéma de tarification voté en AG et actuellement en vigueur.',
-                null=True,
-                on_delete=django.db.models.deletion.SET_NULL,
-                related_name='+',
-                to='administration.schematarification',
-            ),
-        ),
-    ]
+    # Ne fait plus rien : le champ Parametres.schema_actif est déjà créé par 0020_ag_schema_decision.
+    # Sur une base neuve, le recréer ici provoquait « duplicate column name: schema_actif_id ».
+    # Les bases où 0027 est déjà marquée appliquée (production) ne sont pas concernées.
+    operations = []
