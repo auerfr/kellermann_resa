@@ -1,0 +1,55 @@
+{% extends "signalements/base.html" %}
+{% block title %}Paramètres{% endblock %}
+{% block content %}
+<h1 class="h4">Paramètres signalements</h1>
+
+<div class="sig-carte mb-3">
+  <h2 class="h5">Mode : {% if params.en_recette %}<span class="badge bg-warning text-dark">RECETTE (test)</span>{% else %}<span class="badge bg-success">PRODUCTION</span>{% endif %}</h2>
+  {% if params.en_recette %}
+    <h3 class="h6 text-danger mt-3">QR code de TEST — réservé à la recette, ne pas imprimer pour l'affiche</h3>
+    <div class="d-flex flex-wrap gap-3 align-items-start">
+      <figure class="mb-0 text-center">
+        <img src="{% url 'signalements:qr_test' %}" alt="QR code de TEST" width="220" height="250" class="border">
+        <figcaption class="small text-danger fw-bold">TEST — lien de recette, ne pas imprimer</figcaption>
+      </figure>
+      <div class="small" style="min-width:240px;flex:1">
+        <div>Lien de test :</div>
+        <code class="d-block text-break mb-2">{{ url_test }}</code>
+        <a href="{% url 'signalements:qr_test' %}?telecharger=1" class="btn btn-sm btn-outline-secondary mb-2">Télécharger le QR code de TEST</a>
+        <form method="post" action="{% url 'signalements:regenerer_jeton' %}" onsubmit="return confirm('Le lien de test actuel ne fonctionnera plus. Continuer ?')">{% csrf_token %}
+          <button class="btn btn-sm btn-outline-danger">Régénérer le jeton de test</button>
+        </form>
+      </div>
+    </div>
+    <hr>
+    <p class="small mb-2">Le QR code définitif de l'affiche ne sera disponible qu'après le passage en production.</p>
+    <a href="{% url 'signalements:passage_production' %}" class="btn btn-danger">Passer en production…</a>
+  {% else %}
+    <h3 class="h6 mt-3">QR code définitif pour l'affiche</h3>
+    <div class="d-flex flex-wrap gap-3 align-items-start">
+      <img src="{% url 'signalements:qr_definitif' 'png' %}" alt="QR code définitif" width="220" height="220" class="border">
+      <div class="small" style="min-width:240px;flex:1">
+        <code class="d-block text-break mb-2">{{ url_definitive }}</code>
+        <a href="{% url 'signalements:qr_definitif' 'png' %}?telecharger=1" class="btn btn-sm sig-btn mb-1">Télécharger en PNG</a>
+        <a href="{% url 'signalements:qr_definitif' 'svg' %}?telecharger=1" class="btn btn-sm sig-btn mb-1">Télécharger en SVG (haute résolution)</a>
+      </div>
+    </div>
+    <hr>
+    <form method="post" action="{% url 'signalements:retour_recette' %}" onsubmit="return confirm('Repasser en mode recette ? Le lien d\'accueil disparaît et la page publique est fermée au public. Les vrais signalements ne sont pas touchés.')">{% csrf_token %}
+      <button class="btn btn-sm btn-outline-warning">Revenir en mode recette</button>
+    </form>
+  {% endif %}
+</div>
+
+<form method="post" class="sig-carte">{% csrf_token %}
+  {% for field in form %}
+    <div class="mb-3">
+      <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field.errors }}
+      <div class="sig-champ">{{ field }}</div>
+      {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+    </div>
+  {% endfor %}
+  <button class="btn sig-btn">Enregistrer</button>
+</form>
+{% endblock %}

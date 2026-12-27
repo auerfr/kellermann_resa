@@ -43,4 +43,5 @@ urlpatterns = [
     path("ics/loge/<uuid:token>/", _portail_loge_ics,   name="portail_loge_ics"),
     path("faq/membres/",           _faq_membres,         name="faq_membres"),
     path("faq/traiteur/",          _faq_traiteur,        name="faq_traiteur"),
+    path("",              include("signalements.urls")),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

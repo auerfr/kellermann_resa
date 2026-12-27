@@ -1,0 +1,49 @@
+{% extends "signalements/base.html" %}
+{% block title %}Liste{% endblock %}
+{% block content %}
+<div class="d-flex align-items-baseline justify-content-between flex-wrap mb-2">
+  <h1 class="h4 mb-0">Signalements</h1>
+  <span class="text-muted small"><strong>{{ nb_ouverts }}</strong> ouvert{{ nb_ouverts|pluralize }}</span>
+</div>
+<form method="get" class="row g-2 mb-3">
+  <div class="col-6 col-md-3">
+    <select name="statut" class="form-select form-select-sm" aria-label="Statut">
+      <option value="ouverts" {% if statut == 'ouverts' %}selected{% endif %}>Ouverts (hors fermés)</option>
+      <option value="tous" {% if statut == 'tous' %}selected{% endif %}>Tous les statuts</option>
+      {% for v, l in statuts %}<option value="{{ v }}" {% if statut == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-6 col-md-3">
+    <select name="assigne" class="form-select form-select-sm" aria-label="Assigné">
+      <option value="">Tous les assignés</option>
+      <option value="aucun" {% if assigne == 'aucun' %}selected{% endif %}>Non assigné</option>
+      {% if membre %}<option value="moi" {% if assigne == 'moi' %}selected{% endif %}>Moi</option>{% endif %}
+      {% for m in membres %}<option value="{{ m.pk }}" {% if assigne == m.pk|stringformat:'s' %}selected{% endif %}>{{ m }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-9 col-md-4"><input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Rechercher (sujet, lieu, description)"></div>
+  <div class="col-3 col-md-2"><button class="btn btn-sm sig-btn w-100">Filtrer</button></div>
+</form>
+
+<div class="table-responsive">
+<table class="table table-sm table-hover align-middle sig-table">
+  <thead><tr><th>N°</th><th>Date</th><th>Sujet</th><th class="d-none d-md-table-cell">Lieu</th><th>Statut</th><th class="d-none d-md-table-cell">Assigné</th><th title="Ancienneté en jours">Jours</th><th></th></tr></thead>
+  <tbody>
+  {% for s in signalements %}
+    <tr class="{% if s.est_ouvert and s.cree_le < seuil %}sig-ancien{% endif %}" onclick="location.href='{% url 'signalements:fiche' s.pk %}'" style="cursor:pointer">
+      <td class="text-nowrap"><a href="{% url 'signalements:fiche' s.pk %}">{{ s.numero }}</a>{% if s.est_test %} <span class="badge bg-warning text-dark">TEST</span>{% endif %}</td>
+      <td class="text-nowrap small">{{ s.cree_le|date:"d/m/Y" }}</td>
+      <td>{{ s.sujet }}<div class="d-md-none small text-muted">{{ s.lieu|default:"" }}{% if s.assigne_a %} · {{ s.assigne_a.nom_affiche }}{% endif %}</div></td>
+      <td class="d-none d-md-table-cell">{{ s.lieu|default:"—" }}</td>
+      <td><span class="badge sig-statut-{{ s.statut }}">{{ s.get_statut_display }}</span></td>
+      <td class="d-none d-md-table-cell">{{ s.assigne_a|default:"—" }}</td>
+      <td>{{ s.anciennete_jours }}</td>
+      <td>{% if s.nb_photos %}<span title="{{ s.nb_photos }} photo{{ s.nb_photos|pluralize }}">📷</span>{% endif %}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="8" class="text-center text-muted py-4">Aucun signalement.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

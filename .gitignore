@@ -12,6 +12,8 @@ venv/
 db.sqlite3
 staticfiles/
 media/
+# Module Signalements : photos et fichier des membres (privés, hors dépôt)
+private_media/
 *.log
 
 # VS Code

@@ -1,0 +1,23 @@
+{% extends "signalements/base.html" %}
+{% block title %}Définir mon mot de passe{% endblock %}
+{% block content %}
+<div class="sig-carte mx-auto" style="max-width:420px">
+  <h1 class="h5 mb-3">Définir mon mot de passe</h1>
+  {% if validlink %}
+    <form method="post">{% csrf_token %}
+      {% for field in form %}
+        <div class="mb-3">
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          <input class="form-control" type="password" name="{{ field.html_name }}" id="{{ field.id_for_label }}" autocomplete="new-password" required>
+          {% if field.help_text %}<div class="form-text">{{ field.help_text|safe }}</div>{% endif %}
+          {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      <button class="btn sig-btn w-100">Enregistrer</button>
+    </form>
+  {% else %}
+    <p>Ce lien n'est plus valable (expiré ou déjà utilisé).</p>
+    <a href="{% url 'signalements:mdp_oublie' %}">Demander un nouveau lien</a>
+  {% endif %}
+</div>
+{% endblock %}

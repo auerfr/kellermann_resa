@@ -1,0 +1,20 @@
+{% extends "signalements/base.html" %}
+{% block title %}Connexion{% endblock %}
+{% block content %}
+<div class="sig-carte mx-auto" style="max-width:420px">
+  <h1 class="h4 mb-3">Suivi des signalements</h1>
+  <form method="post">{% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <div class="mb-3">
+      <label class="form-label" for="id_identifiant">Adresse mail</label>
+      <input class="form-control" type="text" name="identifiant" id="id_identifiant" autocomplete="username" required autofocus inputmode="email">
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="id_mdp">Mot de passe</label>
+      <input class="form-control" type="password" name="mot_de_passe" id="id_mdp" autocomplete="current-password" required>
+    </div>
+    <button class="btn sig-btn w-100">Se connecter</button>
+  </form>
+  <div class="text-center mt-3"><a href="{% url 'signalements:mdp_oublie' %}" class="small">Mot de passe oublié</a></div>
+</div>
+{% endblock %}

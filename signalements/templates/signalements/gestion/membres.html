@@ -1,0 +1,28 @@
+{% extends "signalements/base.html" %}
+{% block title %}Membres{% endblock %}
+{% block content %}
+<h1 class="h4">Membres du CA (signalements)</h1>
+<p class="small text-muted">Les comptes sont créés par la commande <code>importer_membres_ca</code>. Un membre inactif ne peut plus se connecter ni être assigné, mais reste auteur dans l'historique.</p>
+{% for m in liste %}<form id="inviter-{{ m.pk }}" method="post" action="{% url 'signalements:inviter_membre' m.pk %}">{% csrf_token %}</form>{% endfor %}
+<form method="post">{% csrf_token %}
+<div class="table-responsive">
+<table class="table table-sm align-middle">
+  <thead><tr><th>Membre</th><th class="d-none d-md-table-cell">Mail</th><th class="text-center">Reçoit les nouveaux signalements</th><th class="text-center">Actif</th><th></th></tr></thead>
+  <tbody>
+  {% for m in liste %}
+    <tr class="{% if not m.actif %}text-muted{% endif %}">
+      <td>{{ m }}<div class="small text-muted">{% if m.user.has_usable_password %}mot de passe défini{% else %}invitation en attente{% endif %}{% if m.user.last_login %} · dernière connexion {{ m.user.last_login|date:"d/m/Y" }}{% endif %}</div></td>
+      <td class="d-none d-md-table-cell small">{{ m.mail }}</td>
+      <td class="text-center"><input class="form-check-input" type="checkbox" name="notifie_{{ m.pk }}" {% if m.notifie_nouveaux %}checked{% endif %} aria-label="Reçoit les nouveaux signalements"></td>
+      <td class="text-center"><input class="form-check-input" type="checkbox" name="actif_{{ m.pk }}" {% if m.actif %}checked{% endif %} aria-label="Actif"></td>
+      <td><button form="inviter-{{ m.pk }}" class="btn btn-sm btn-outline-secondary text-nowrap" {% if not m.actif %}disabled{% endif %}>Renvoyer l'invitation</button></td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="5" class="text-muted text-center py-3">Aucun membre : lancez la commande d'import.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if liste %}<button class="btn sig-btn">Enregistrer</button>{% endif %}
+</form>
+{% endblock %}

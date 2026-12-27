@@ -24,6 +24,7 @@ INSTALLED_APPS = [
     "temple_project.apps.administration.apps.AdministrationConfig",
     "temple_project.apps.auth_custom.apps.AuthCustomConfig",
     "temple_project.apps.traiteur.apps.TraiteurConfig",
+    "signalements",
 ]
 
 MIDDLEWARE = [

@@ -1,0 +1,47 @@
+:root { --sig-bleu: #0F2137; --sig-or: #C8A84B; }
+body { background: #F8FAFC; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; }
+.sig-bandeau-test {
+  background: #F97316; color: #fff; font-weight: 700; text-align: center;
+  padding: .45rem .75rem; font-size: .9rem; letter-spacing: .02em; position: sticky; top: 0; z-index: 1030;
+}
+.sig-nav { background: var(--sig-bleu); }
+.sig-nav .navbar-brand, .sig-nav .nav-link { color: var(--sig-or) !important; }
+.sig-nav .sig-qui { color: #CBD5E1 !important; font-size: .85rem; }
+.sig-carte { background: #fff; border-radius: 14px; padding: 1.1rem 1.1rem; box-shadow: 0 1px 4px rgba(15,33,55,.08); }
+.sig-btn { background: var(--sig-bleu); color: #fff; border: none; }
+.sig-btn:hover, .sig-btn:focus { background: #1a3a5c; color: #fff; }
+.sig-btn:disabled { background: #64748B; color: #fff; }
+
+/* Page publique : mobile d'abord, utilisable à une main */
+.sig-public-main { max-width: 560px; margin: 0 auto; padding: .75rem .75rem 2rem; }
+.sig-public .form-control { font-size: 16px; } /* évite le zoom automatique d'iOS */
+.sig-urgence {
+  background: #FEE2E2; color: #7F1D1D; border: 1px solid #FCA5A5; border-radius: 12px;
+  padding: .7rem .9rem; font-size: .9rem; margin-bottom: .75rem;
+}
+.sig-urgence a { color: #7F1D1D; }
+.sig-contact { border-top: 1px solid #E2E8F0; padding-top: .75rem; margin-top: .5rem; }
+.sig-mentions { font-size: .75rem; color: #64748B; }
+.sig-erreur { color: #DC2626; font-size: .85rem; }
+.sig-erreur:empty { display: none; }
+.sig-pot { position: absolute !important; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.sig-apercus { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+.sig-apercus img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid #E2E8F0; }
+.sig-apercu { position: relative; }
+.sig-apercu button {
+  position: absolute; top: -8px; right: -8px; width: 30px; height: 30px; border-radius: 50%;
+  border: none; background: #DC2626; color: #fff; font-weight: 700; line-height: 1;
+}
+.sig-apercu.en-cours img { opacity: .4; }
+
+/* Back-office */
+.sig-table tr.sig-ancien > td { background: #FEF9C3; }
+.sig-statut-nouveau { background: #2563EB; }
+.sig-statut-en_cours { background: #0EA5E9; }
+.sig-statut-en_attente { background: #A855F7; }
+.sig-statut-ferme { background: #64748B; }
+.sig-description { white-space: normal; }
+.sig-historique li { border-left: 3px solid #E2E8F0; padding: .25rem 0 .5rem .75rem; margin-bottom: .25rem; }
+.sig-historique li.sig-ev-commentaire { border-left-color: var(--sig-or); }
+.sig-historique li.sig-ev-cloture { border-left-color: #16A34A; }
+.sig-ev-texte { background: #F8FAFC; border-radius: 6px; padding: .35rem .5rem; margin-top: .2rem; }

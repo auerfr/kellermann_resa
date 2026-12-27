@@ -58,6 +58,8 @@
         <div class="alert alert-danger py-2 mb-3 text-start" style="font-size:0.85rem;">{{ message }}</div>
         {% endfor %}{% endif %}
         <a href="{% url 'acces:login_visiteur' %}" class="btn-acces">🔑 Accéder au calendrier</a>
+        {% load signalements_tags %}{% url_signalement_public as url_signalement %}
+        {% if url_signalement %}<a href="{{ url_signalement }}" class="btn-acces" style="background:#C8A84B;color:#0F2137;">🛠 Signaler un problème</a>{% endif %}
         <hr class="separator">
         <a href="{% url 'acces:login_admin' %}" class="btn-admin">⚙️ Espace administrateur</a>
         <div class="footer-text">Accès réservé aux membres des loges affiliées</div>

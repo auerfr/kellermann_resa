@@ -1,0 +1,39 @@
+Objet : Module Signalements — version de TEST à mettre au point ensemble
+
+Mon cher Gaétan,
+
+Le module « Signalements » que tu as spécifié est en ligne, mais en version de TEST : il n'est visible
+de personne d'autre que nous deux pour l'instant. L'idée est de le mettre au point à deux, tranquillement,
+avant de le présenter au CA. Rien de ce que nous saisirons pendant ces essais ne sera conservé : tout sera
+effacé au moment de l'ouverture réelle, et le vrai QR code de l'affiche ne sera produit qu'à ce moment-là.
+
+Quelques écarts par rapport à ta spec, décidés pour garder l'outil simple :
+- pas de bouton de dictée : le micro du clavier du téléphone fait la même chose (une astuce le rappelle) ;
+- pas d'autocomplétion du lieu : c'est un simple champ libre ;
+- pas de mot de passe partagé ni de « Je suis… » : chaque membre du CA a son propre compte.
+
+1) Ton compte
+Tu vas recevoir un mail séparé, intitulé « [Kellermann] Votre accès au suivi des signalements »,
+avec un lien « Définir mon mot de passe » (valable 7 jours). Ton identifiant sera ton adresse mail.
+Si tu ne le vois pas, regarde dans les indésirables.
+
+2) La page de dépôt (côté public)
+Lien de test : [LIEN DE TEST]
+Ou scanne le QR code de test joint à ce mail : [QR CODE DE TEST EN PIÈCE JOINTE]
+(Il porte la mention TEST : surtout ne pas l'imprimer pour l'affiche.)
+
+3) Le suivi (côté CA)
+https://kellermanadmin.eu.pythonanywhere.com/ca/signalements/
+Pendant les essais, les mails « nouveau signalement », « assignation » et « clôture » n'arrivent pas
+à leur vrai destinataire mais à nos adresses de test, avec [TEST] dans l'objet.
+
+Ce que je te demande :
+- tester si possible sur un iPhone ET sur un Android (le tien et celui d'un proche, par exemple) ;
+- dérouler la checklist jointe (recette-signalements) : pour chaque ligne, OK, KO ou une remarque ;
+- me la renvoyer remplie, avec le modèle de téléphone utilisé.
+
+N'hésite pas à tout essayer, y compris les mauvaises manipulations : c'est fait pour ça.
+Quand nous serons tous les deux satisfaits, nous préparerons la démonstration au CA.
+
+Bien fraternellement,
+François-Régis
