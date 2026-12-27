@@ -8,7 +8,7 @@
 <form method="get" class="row g-2 mb-3">
   <div class="col-6 col-md-2">
     <select name="statut" class="form-select form-select-sm" aria-label="Statut">
-      <option value="ouverts" {% if statut == 'ouverts' %}selected{% endif %}>Ouverts (hors fermés)</option>
+      <option value="ouverts" {% if statut == 'ouverts' %}selected{% endif %}>Ouverts</option>
       <option value="tous" {% if statut == 'tous' %}selected{% endif %}>Tous les statuts</option>
       {% for v, l in statuts %}<option value="{{ v }}" {% if statut == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
     </select>
@@ -32,7 +32,27 @@
   <div class="col-3 col-md-2"><button class="btn btn-sm sig-btn w-100">Filtrer</button></div>
 </form>
 
-<div class="table-responsive">
+{# Téléphone : une carte par signalement, toute la carte est cliquable. #}
+<div class="d-md-none sig-cartes">
+  {% for s in signalements %}
+  <a href="{% url 'signalements:fiche' s.pk %}" class="sig-carte-sig{% if s.est_ouvert and s.cree_le < seuil %} sig-ancien{% endif %}">
+    <div class="d-flex justify-content-between align-items-center gap-2">
+      <span class="sig-carte-num">{{ s.numero }}{% if s.est_test %} <span class="badge bg-warning text-dark">TEST</span>{% endif %}</span>
+      <span class="badge sig-statut-{{ s.statut }}">{{ s.get_statut_display }}</span>
+    </div>
+    <div class="sig-carte-sujet">{{ s.sujet }}</div>
+    {% if s.emplacement %}<div class="sig-carte-info">📍 {{ s.emplacement }}</div>{% endif %}
+    <div class="sig-carte-info d-flex justify-content-between">
+      <span>{% if s.assigne_a %}👤 {{ s.assigne_a.nom_affiche }}{% else %}Non assigné{% endif %}</span>
+      <span>{% if s.nb_photos %}📷 {{ s.nb_photos }} · {% endif %}{{ s.cree_le|date:"d/m" }} · {{ s.anciennete_jours }} j</span>
+    </div>
+  </a>
+  {% empty %}
+  <div class="text-center text-muted py-4">Aucun signalement.</div>
+  {% endfor %}
+</div>
+
+<div class="table-responsive d-none d-md-block">
 <table class="table table-sm table-hover align-middle sig-table">
   <thead><tr><th>N°</th><th>Date</th><th>Sujet</th><th class="d-none d-md-table-cell">Lieu</th><th>Statut</th><th class="d-none d-md-table-cell">Assigné</th><th title="Ancienneté en jours">Jours</th><th></th></tr></thead>
   <tbody>

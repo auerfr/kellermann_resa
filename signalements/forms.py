@@ -137,3 +137,30 @@ class ParametresForm(forms.ModelForm):
             raise forms.ValidationError("Entre 0 et 10.")
         return n
 
+
+
+class NouveauMembreForm(forms.Form):
+    nom_affiche = forms.CharField(label="Nom affiché", max_length=100,
+                                  error_messages={"required": "Indiquez le nom affiché."})
+    fonction = forms.CharField(label="Fonction", max_length=100, required=False)
+    mail = forms.EmailField(label="Adresse mail (identifiant de connexion)", error_messages={
+        "required": "Indiquez l'adresse mail.", "invalid": "Adresse mail invalide."})
+    notifie_nouveaux = forms.BooleanField(label="Reçoit les nouveaux signalements", required=False)
+    inviter = forms.BooleanField(label="Envoyer l'invitation maintenant", required=False, initial=True)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for nom, champ in self.fields.items():
+            champ.widget.attrs.setdefault("class", "form-check-input" if isinstance(champ, forms.BooleanField)
+                                          else "form-control")
+        self.fields["mail"].widget.attrs.update({"autocomplete": "off", "inputmode": "email"})
+
+    def clean_mail(self):
+        from .comptes import compte_en_conflit
+        mail = self.cleaned_data["mail"].strip().lower()
+        if compte_en_conflit(mail):
+            raise forms.ValidationError(
+                "Cette adresse appartient déjà à un compte du site (administrateur, membre existant ou autre). "
+                "Pour un compte dédié au suivi des signalements, utilisez une autre adresse "
+                "(par exemple un alias « prenom+ca@… »).")
+        return mail

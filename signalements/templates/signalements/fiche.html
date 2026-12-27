@@ -45,8 +45,8 @@
         {% if s.contact_mail %}<div>✉️ <a href="mailto:{{ s.contact_mail }}">{{ s.contact_mail }}</a></div>{% endif %}
       {% endif %}
     </div>
-    <div class="sig-carte mb-3" id="historique">
-      <h2 class="h6">Historique</h2>
+    <details class="sig-carte mb-3 sig-historique-bloc" id="historique" open>
+      <summary class="h6 mb-2">Historique ({{ evenements|length }})</summary>
       <ul class="list-unstyled sig-historique mb-0">
       {% for e in evenements %}
         <li class="sig-ev-{{ e.type }}">
@@ -61,25 +61,33 @@
         </li>
       {% endfor %}
       </ul>
-    </div>
+    </details>
   </div>
 
   <div class="col-lg-5">
+    {% if not membre or not s.est_ouvert %}
     <div class="sig-carte mb-3">
       <div><strong>Assigné :</strong> {{ s.assigne_a|default:"personne" }}</div>
     </div>
+    {% endif %}
     {% if membre %}
       {% if s.est_ouvert %}
       <div class="sig-carte mb-3">
-        <form method="post" action="{% url 'signalements:statut' s.pk %}" class="d-flex gap-2 mb-2">{% csrf_token %}
-          <select name="statut" class="form-select form-select-sm" aria-label="Statut" data-auto-envoi>
+        <form method="post" action="{% url 'signalements:statut' s.pk %}" class="mb-2">{% csrf_token %}
+          <label class="form-label small mb-1" for="id_statut_fiche">Statut</label>
+          <div class="d-flex gap-2">
+          <select name="statut" id="id_statut_fiche" class="form-select form-select-sm" aria-label="Statut" data-auto-envoi>
             {% for v, l in form_statut.fields.statut.choices %}<option value="{{ v }}" {% if v == s.statut %}selected{% endif %}>{{ l }}</option>{% endfor %}
           </select>
           <noscript><button class="btn btn-sm btn-outline-secondary text-nowrap">Changer le statut</button></noscript>
+          </div>
         </form>
-        <form method="post" action="{% url 'signalements:assigner' s.pk %}" class="d-flex gap-2 mb-2">{% csrf_token %}
+        <form method="post" action="{% url 'signalements:assigner' s.pk %}" class="mb-2">{% csrf_token %}
+          <label class="form-label small mb-1" for="{{ form_assignation.membre.id_for_label }}">Assigné à</label>
+          <div class="d-flex gap-2">
           {{ form_assignation.membre }}
           <noscript><button class="btn btn-sm btn-outline-secondary">Assigner</button></noscript>
+          </div>
         </form>
         {% if s.assigne_a != membre %}
         <form method="post" action="{% url 'signalements:m_assigner' s.pk %}">{% csrf_token %}
@@ -150,6 +158,9 @@
   document.querySelectorAll("[data-auto-envoi], select[name=membre]").forEach(function (sel) {
     sel.addEventListener("change", function () { sel.form.submit(); });
   });
+  // Téléphone : historique replié pour que les actions arrivent vite après la description.
+  var hist = document.getElementById("historique");
+  if (hist && window.matchMedia("(max-width: 991.98px)").matches && location.hash !== "#historique") { hist.open = false; }
   // Photos : affichage en grand dans la page, fermeture par la croix, un toucher ou Échap.
   var v = document.getElementById("sig-visionneuse"), img = v.querySelector("img");
   function fermer() { v.hidden = true; img.removeAttribute("src"); document.body.style.overflow = ""; }

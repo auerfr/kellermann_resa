@@ -7,6 +7,9 @@
   <h1 class="h4 mb-1">Signaler un problème</h1>
   <p class="text-muted small mb-3">Petits travaux, panne, question diverse dans les locaux.</p>
 
+  <div id="brouillon-restaure" class="alert alert-info py-2 small d-none" role="status">
+    Votre saisie précédente a été restaurée. <button type="button" class="btn btn-link btn-sm p-0 align-baseline" id="effacer-brouillon">Tout effacer</button>
+  </div>
   <div id="erreurs-envoi" class="alert alert-danger py-2 {% if not erreurs and not form.errors %}d-none{% endif %}" role="alert" tabindex="-1">
     {% for e in erreurs %}<div>{{ e }}</div>{% endfor %}
     {% if form.errors %}<div>Merci de corriger les champs signalés ci-dessous.</div>{% endif %}
@@ -16,20 +19,23 @@
     {% csrf_token %}
     <div class="mb-3">
       <label for="id_sujet" class="form-label">Sujet <span class="text-danger">*</span></label>
-      <input type="text" name="sujet" id="id_sujet" class="form-control form-control-lg" required minlength="3" maxlength="120"
+      <input type="text" name="sujet" id="id_sujet" enterkeyhint="next" autocapitalize="sentences" class="form-control form-control-lg" required minlength="3" maxlength="120"
              value="{{ form.sujet.value|default:'' }}" placeholder="Ex. : fuite sous l'évier de la cuisine">
+      <div class="sig-sujets" aria-label="Sujets fréquents">
+        {% for sujet in sujets_frequents %}<button type="button" class="sig-sujet" data-sujet="{{ sujet }}">{{ sujet }}</button>{% endfor %}
+      </div>
       <div class="sig-erreur" data-champ="sujet">{{ form.sujet.errors|join:" " }}</div>
     </div>
     <fieldset class="mb-3" id="bloc-zones">
-      <legend class="form-label mb-1">Où ?</legend>
+      <legend class="form-label fs-6 mb-1">Où ?</legend>
       <div class="sig-zones" role="radiogroup">
         {% with zone_choisie=form.zone.value|default:''|stringformat:'s' %}
         {% for z in zones %}
           <input type="radio" class="btn-check" name="zone" id="zone-{{ z.pk }}" value="{{ z.pk }}" autocomplete="off" {% if zone_choisie == z.pk|stringformat:'s' %}checked{% endif %}>
-          <label class="btn btn-outline-secondary btn-sm" for="zone-{{ z.pk }}">{{ z.nom }}</label>
+          <label class="btn btn-outline-secondary" for="zone-{{ z.pk }}">{{ z.nom }}</label>
         {% endfor %}
         <input type="radio" class="btn-check" name="zone" id="zone-aucune" value="" autocomplete="off" {% if zones and not zone_choisie and form.is_bound %}checked{% endif %}>
-        <label class="btn btn-outline-secondary btn-sm" for="zone-aucune">Autre / je ne sais pas</label>
+        <label class="btn btn-outline-secondary" for="zone-aucune">Autre / je ne sais pas</label>
         {% endwith %}
       </div>
       <div class="sig-erreur" data-champ="zone">{{ form.zone.errors|join:" " }}</div>
@@ -51,7 +57,7 @@
     </div>
     <div class="mb-3">
       <label for="id_lieu" class="form-label" id="label-lieu" data-libre="{% if groupes_lieux %}Lieu (si absent de la liste){% else %}Lieu{% endif %}" data-precision="Précision (facultatif)">{% if groupes_lieux %}Lieu (si absent de la liste){% else %}Lieu{% endif %}</label>
-      <input type="text" name="lieu" id="id_lieu" class="form-control" maxlength="100" value="{{ form.lieu.value|default:'' }}"
+      <input type="text" name="lieu" id="id_lieu" enterkeyhint="next" autocapitalize="sentences" class="form-control" maxlength="100" value="{{ form.lieu.value|default:'' }}"
              placeholder="Ex. : escalier principal, cuisine, sanitaires…">
       <div class="sig-erreur" data-champ="lieu">{{ form.lieu.errors|join:" " }}</div>
     </div>
@@ -66,8 +72,9 @@
       <div class="sig-erreur" data-champ="description">{{ form.description.errors|join:" " }}</div>
     </div>
     <div class="mb-3">
-      <label for="id_photos" class="form-label">Photos <span class="text-muted small">({{ params.nb_photos_max }} maximum, facultatif)</span></label>
-      <input type="file" name="photos" id="id_photos" class="form-control" accept="image/*" multiple>
+      <div class="form-label mb-1">Photos <span class="text-muted small">({{ params.nb_photos_max }} maximum, facultatif)</span></div>
+      <input type="file" name="photos" id="id_photos" class="sig-fichier" accept="image/*" multiple>
+      <label for="id_photos" class="btn btn-outline-secondary w-100 sig-btn-photos">📷 Prendre ou choisir des photos</label>
       <div id="msg-photos" class="small text-danger mt-1" aria-live="polite"></div>
       <div id="apercu-photos" class="sig-apercus"></div>
     </div>
@@ -89,6 +96,10 @@
         <div class="sig-erreur" data-champ="contact_mail">{{ form.contact_mail.errors|join:" " }}</div>
       </div>
       <div class="form-text">Facultatif. Si vous laissez votre mail, vous serez prévenu quand le signalement sera traité.</div>
+      <div class="form-check mt-2 sig-memoriser d-none">
+        <input class="form-check-input" type="checkbox" id="memoriser-contact">
+        <label class="form-check-label small" for="memoriser-contact">Mémoriser mes coordonnées sur ce téléphone</label>
+      </div>
     </fieldset>
 
     <div class="sig-pot" aria-hidden="true">
@@ -96,8 +107,10 @@
       <input type="text" name="site_web" id="id_site_web" tabindex="-1" autocomplete="off">
     </div>
 
+    <div class="sig-envoi">
     <div id="progression-envoi" class="progress sig-progression mt-3 d-none" role="progressbar" aria-label="Progression de l'envoi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-bar" style="width:0%"></div></div>
-    <button type="submit" class="btn sig-btn btn-lg w-100 mt-3">Envoyer le signalement</button>
+    <button type="submit" class="btn sig-btn btn-lg w-100 mt-2">Envoyer le signalement</button>
+    </div>
   </form>
   <p class="sig-mentions mt-3 mb-0">{{ params.texte_mentions }}</p>
 </div>

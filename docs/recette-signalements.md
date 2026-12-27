@@ -56,6 +56,9 @@ Une nouvelle version a été déployée le 27/12/2026 au soir : les lignes marqu
 | B9 | Remplissez correctement, avec **3 photos**, en **4G** (Wi-Fi coupé), et chronométrez l'envoi. | Envoi en **moins de 10 s**. | **KO** : environ 20 s en 4G avec 3 photos (Gaétan, K-TEST-0006 et 0007). Photos allégées et barre de progression ajoutées le 27/12 au soir : **à refaire, en notant la durée et où la barre traîne** |
 | B10 | Regardez l'écran de confirmation. | « Merci, votre signalement n° **K-TEST-NNNN** a bien été enregistré. » + bouton « Faire un autre signalement ». | OK (Gaétan, iPhone 12) |
 | B11 | Déposez un signalement **en laissant votre mail** (pour tester le mail de clôture), et un autre **sans aucune coordonnée**. | Les deux sont acceptés. | OK (Gaétan) : avec mail K-TEST-0003, 0004, 0005 ; sans coordonnées K-TEST-0002 |
+| B12 | Touchez une pastille de sujet (« Éclairage »), puis une autre. | Le sujet se remplit (sans écraser un sujet déjà tapé) et le curseur passe à la description. | **À faire** |
+| B13 | Commencez un signalement, fermez la page, rouvrez le lien. | La saisie revient avec « Votre saisie précédente a été restaurée » ; « Tout effacer » vide le formulaire. Après un envoi réussi, plus rien n'est restauré. | **À faire** |
+| B14 | Cochez « Mémoriser mes coordonnées sur ce téléphone », envoyez, puis rouvrez le formulaire ; décochez ensuite. | Coordonnées préremplies au retour ; plus rien une fois décoché. | **À faire** |
 
 ### C. Mails et back-office
 
@@ -78,6 +81,7 @@ Une nouvelle version a été déployée le 27/12/2026 au soir : les lignes marqu
 | C14 | Corrigez le sujet et le lieu (« Corriger le sujet ou le lieu »). | Modifiés, tracés dans l'historique ; la description n'est pas modifiable. | OK (Gaétan, K-TEST-0002) pour sujet et lieu. Description non modifiable : **à vérifier**. La zone est aussi corrigeable depuis le 27/12 au soir |
 | C15 | Dans la liste : vérifiez que les signalements **fermés n'apparaissent pas** par défaut, puis testez les filtres (statut, « Non assigné », « Moi ») et la recherche (un mot de la description). | Filtres et recherche corrects ; compteur d'ouverts affiché. | Partiel (Gaétan) : fermés masqués, compteur affiché. Filtres, recherche et nouveau filtre par zone : **à faire** |
 | C16 | Sur téléphone, parcourez la liste et une fiche. | Utilisable sans zoomer. | OK (Gaétan, iPhone 12) |
+| C17 | (Membre, iPhone) Depuis la liste, Partager → « Sur l'écran d'accueil », puis ouvrez l'icône « Signalements ». | La liste s'ouvre en plein écran comme une application (se reconnecter une fois si demandé). | **À faire** |
 
 ### D. Comptes et profils
 
@@ -91,6 +95,7 @@ Une nouvelle version a été déployée le 27/12/2026 au soir : les lignes marqu
 | D6 | (Administrateur) Dans « Membres », décochez « Actif » pour un membre de test, puis essayez de vous connecter avec lui. | Connexion refusée ; il n'apparaît plus dans la liste d'assignation ; son nom reste dans l'historique. Recochez ensuite. | OK (François-Régis) |
 | D7 | (Administrateur) Dans une fiche de test, « Supprimer ce signalement… », tapez un mauvais numéro, puis le bon. | Mauvais numéro : rien n'est supprimé. Bon numéro : signalement, photos et historique supprimés. Un membre du CA ne voit pas le bouton. | OK (François-Régis) |
 | D8 | (Membre ou administrateur) Page « Lieux » : ajoutez un lieu ; depuis une fiche au lieu saisi librement, « l'ajouter » à la liste. | Le lieu apparaît ensuite dans la liste de la page de dépôt. | OK (François-Régis) |
+| D9 | (Administrateur) Page « Membres » → « Ajouter un membre » avec une adresse de test, invitation cochée ; puis avec l'adresse d'un compte existant. | Membre créé et invitation reçue ; adresse déjà utilisée : refus avec explication, rien n'est créé. | **À faire** |
 
 ### E. Points vérifiés par les tests automatiques (rien à faire sur téléphone)
 
@@ -113,6 +118,8 @@ Retours de la première passe (Gaétan, 27/12/2026) et suites données :
 | Revenir sur le champ Sujet quand il est vide | Fait (B8 bis). |
 | Photo ouverte dans un nouvel onglet, sans retour | Affichage dans la page (C3). |
 | Sujet et lieu en double sur K-TEST-0002 | Pas reproduit ; le site ne peut pas dupliquer un texte : probablement la dictée ou la saisie prédictive de l'iPhone. À surveiller. |
+
+Version suivante : sujets en un toucher, brouillon conservé 24 h et coordonnées mémorisables (B12 à B14), ajout d'un membre depuis la page Membres (D9), affichage mobile retravaillé (liste en cartes, historique replié, bouton d'envoi toujours visible, icône d'écran d'accueil C17).
 
 Ajouts de la version du 27/12 au soir : choix zone / lieu et page « Lieux » (B8, D8), suppression par un administrateur (D7), encadré de dictée (B7).
 

@@ -16,6 +16,9 @@ from .outils import hacher_ip, ip_client, url_absolue
 logger = logging.getLogger(__name__)
 SEUIL_LENTEUR_S = 5
 
+SUJETS_FREQUENTS = ["Fuite d'eau", "Éclairage", "Porte / serrure", "Chauffage / clim", "Sanitaires",
+                    "Propreté", "Matériel cassé"]
+
 CLE_SESSION_RECETTE = "signalements_jeton_recette"
 CLE_SESSION_NUMEROS = "signalements_numeros"
 
@@ -41,7 +44,7 @@ def _contexte_depot(params, **extra):
     groupes = {}
     for lieu in lieux:
         groupes.setdefault(lieu.zone.nom if lieu.zone_id else "Toutes zones", []).append(lieu)
-    return _contexte(params, zones=zones, groupes_lieux=groupes, **extra)
+    return _contexte(params, zones=zones, groupes_lieux=groupes, sujets_frequents=SUJETS_FREQUENTS, **extra)
 
 
 def depot(request):
