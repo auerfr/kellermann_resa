@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Historique messagerie libre{% endblock %}
+{% block content %}
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4">
+  <div>
+    <h1 class="h3 mb-0" style="color:#0F2137;">📊 Historique messagerie libre</h1>
+    <p class="text-muted small mb-0">Derniers messages envoyés par atelier (hors campagne cotisations)</p>
+  </div>
+  <a href="{% url 'administration:campagne_message_libre' %}" class="btn btn-sm btn-outline-secondary">← Retour</a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-4">
+    <div class="card border-0 shadow-sm text-center p-3">
+      <div class="h2 fw-bold mb-0" style="color:#0F2137;">{{ nb_total }}</div>
+      <div class="small text-muted">Ateliers actifs</div>
+    </div>
+  </div>
+  <div class="col-sm-4">
+    <div class="card border-0 shadow-sm text-center p-3">
+      <div class="h2 fw-bold mb-0" style="color:#2563EB;">{{ nb_contacte }}</div>
+      <div class="small text-muted">Contactés</div>
+    </div>
+  </div>
+  <div class="col-sm-4">
+    <div class="card border-0 shadow-sm text-center p-3">
+      <div class="h2 fw-bold mb-0" style="color:#9CA3AF;">{{ nb_total|add:"-"|add:nb_contacte }}</div>
+      <div class="small text-muted">Pas encore contactés</div>
+    </div>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm table-hover mb-0">
+        <thead style="background:#0F2137;color:white;">
+          <tr>
+            <th class="ps-3">Atelier</th>
+            <th>Type</th>
+            <th>Derniers envois</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td class="ps-3">
+              <strong>{{ row.loge.abreviation }}</strong>
+              <span class="text-muted small"> {{ row.loge.nom|truncatechars:40 }}</span>
+            </td>
+            <td>
+              <span class="badge" style="background:{% if row.loge.type_loge == 'haut_grade' %}#374151{% else %}#0F2137{% endif %};">
+                {% if row.loge.type_loge == 'haut_grade' %}HG{% else %}LB{% endif %}
+              </span>
+            </td>
+            <td>
+              {% if row.envois %}
+                {% for envoi in row.envois %}
+                <div class="small">
+                  <span class="text-muted">{{ envoi.date_envoi|date:"d/m/Y H:i" }}</span>
+                  — <span>{{ envoi.sujet|truncatechars:50 }}</span>
+                  — <span class="text-muted">{{ envoi.email_dest }}</span>
+                </div>
+                {% endfor %}
+                {% if row.nb_envois > 3 %}
+                  <div class="text-muted small">… et {{ row.nb_envois|add:"-3" }} autre(s)</div>
+                {% endif %}
+              {% else %}
+                <span class="text-muted small">—</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

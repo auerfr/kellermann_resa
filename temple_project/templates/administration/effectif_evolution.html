@@ -1,0 +1,268 @@
+{% extends "base.html" %}
+{% block title %}Évolution des effectifs{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+  <div>
+    <a href="{% url 'administration:tableau_de_bord' %}" class="text-muted small">← Tableau de bord</a>
+    <h1 class="h3 mt-1 mb-0" style="color:#0F2137;">Évolution des effectifs</h1>
+    <p class="text-muted small mb-0">{{ nb_loges }} loges actives · données 2019–{{ saison_actuelle }}</p>
+  </div>
+</div>
+
+<div class="row g-3 align-items-start">
+
+  {# ── Panneau filtres ──────────────────────────────────────────────────────── #}
+  <div class="col-lg-3">
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-header py-2 px-3"
+           style="background:#0F2137;color:#C8A84B;font-size:11px;letter-spacing:.08em;text-transform:uppercase;">
+        Regrouper par
+      </div>
+      <div class="card-body py-3 px-3">
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="radio" name="groupBy" id="gbType" value="type" checked>
+          <label class="form-check-label fw-semibold" for="gbType">Type (LB / HG)</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="groupBy" id="gbObedience" value="obedience">
+          <label class="form-check-label fw-semibold" for="gbObedience">Obédience</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-header py-2 px-3"
+           style="background:#0F2137;color:#C8A84B;font-size:11px;letter-spacing:.08em;text-transform:uppercase;">
+        Type de loge
+      </div>
+      <div class="card-body py-3 px-3">
+        <div class="form-check mb-2">
+          <input class="form-check-input type-filter" type="checkbox" id="ftLB" value="loge" checked>
+          <label class="form-check-label" for="ftLB">
+            <span style="display:inline-block;width:12px;height:12px;background:#2563EB;border-radius:2px;margin-right:4px;"></span>
+            Loges Bleues
+          </label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input type-filter" type="checkbox" id="ftHG" value="haut_grade" checked>
+          <label class="form-check-label" for="ftHG">
+            <span style="display:inline-block;width:12px;height:12px;background:#059669;border-radius:2px;margin-right:4px;"></span>
+            Hauts Grades
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+      <div class="card-header py-2 px-3 d-flex justify-content-between align-items-center"
+           style="background:#0F2137;color:#C8A84B;font-size:11px;letter-spacing:.08em;text-transform:uppercase;">
+        <span>Obédiences</span>
+        <div class="d-flex gap-2">
+          <button class="btn btn-sm py-0 px-1" id="btnTout" style="font-size:10px;color:#C8A84B;border:1px solid #C8A84B40;">tout</button>
+          <button class="btn btn-sm py-0 px-1" id="btnAucun" style="font-size:10px;color:#C8A84B;border:1px solid #C8A84B40;">aucun</button>
+        </div>
+      </div>
+      <div class="card-body py-3 px-3" style="max-height:340px;overflow-y:auto;">
+        {% for ob in obediences %}
+        <div class="form-check mb-1">
+          <input class="form-check-input ob-filter" type="checkbox" id="ob_{{ forloop.counter }}"
+                 value="{{ ob }}" checked>
+          <label class="form-check-label small" for="ob_{{ forloop.counter }}">{{ ob }}</label>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  {# ── Zone graphique ───────────────────────────────────────────────────────── #}
+  <div class="col-lg-9">
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-body p-3 p-md-4">
+        <div style="position:relative;height:420px;">
+          <canvas id="effectifChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    {# Tableau récapitulatif #}
+    <div class="card border-0 shadow-sm">
+      <div class="card-header py-2 px-3"
+           style="background:#0F2137;color:#C8A84B;font-size:11px;letter-spacing:.08em;text-transform:uppercase;">
+        Récapitulatif par groupe
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm mb-0 small" id="recapTable">
+            <thead style="background:#F8FAFC;">
+              <tr id="recapHead">
+                <th class="ps-3 py-2">Groupe</th>
+              </tr>
+            </thead>
+            <tbody id="recapBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const LOGE_DATA = {{ loge_data_json|safe }};
+const ANNEES    = {{ annees_json|safe }};
+
+// Palette couleurs pour le mode obédience
+const PALETTE = [
+  '#2563EB','#059669','#D97706','#DC2626','#7C3AED',
+  '#0891B2','#65A30D','#EA580C','#9333EA','#0284C7',
+  '#16A34A','#B45309','#64748B','#BE185D','#0F766E',
+];
+
+const TYPE_COLORS  = { loge: '#2563EB', haut_grade: '#059669' };
+const TYPE_LABELS  = { loge: 'Loges Bleues', haut_grade: 'Hauts Grades' };
+
+// Plugin totaux au-dessus des barres
+const totalLabelsPlugin = {
+  id: 'totalLabels',
+  afterDraw(chart) {
+    const { ctx } = chart;
+    const lastDsIdx = chart.data.datasets.length - 1;
+    if (lastDsIdx < 0) return;
+    const meta = chart.getDatasetMeta(lastDsIdx);
+    const totals = ANNEES.map((_, xi) =>
+      chart.data.datasets.reduce((s, ds) => s + (ds.data[xi] || 0), 0)
+    );
+    ctx.save();
+    ctx.font = 'bold 11px Manrope, sans-serif';
+    ctx.fillStyle = '#374151';
+    ctx.textAlign = 'center';
+    meta.data.forEach((bar, xi) => {
+      if (totals[xi] > 0)
+        ctx.fillText(totals[xi], bar.x, bar.y - 6);
+    });
+    ctx.restore();
+  }
+};
+
+const ctx = document.getElementById('effectifChart').getContext('2d');
+let chart = new Chart(ctx, {
+  type: 'bar',
+  data: { labels: ANNEES.map(String), datasets: [] },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'bottom', labels: { font: { family: 'Manrope', size: 12 }, padding: 16 } },
+      tooltip: {
+        callbacks: {
+          footer(items) {
+            const total = items.reduce((s, it) => s + it.parsed.y, 0);
+            return `Total : ${total}`;
+          }
+        }
+      }
+    },
+    scales: {
+      x: { stacked: true, grid: { display: false }, ticks: { font: { family: 'Manrope', weight: '600' } } },
+      y: { stacked: true, beginAtZero: true, ticks: { font: { family: 'Manrope' } },
+           grid: { color: '#E2E8F040' } }
+    }
+  },
+  plugins: [totalLabelsPlugin],
+});
+
+function getFilters() {
+  const groupBy = document.querySelector('input[name="groupBy"]:checked').value;
+  const selTypes = [...document.querySelectorAll('.type-filter:checked')].map(el => el.value);
+  const selObs   = [...document.querySelectorAll('.ob-filter:checked')].map(el => el.value);
+  return { groupBy, selTypes, selObs };
+}
+
+function buildDatasets(groupBy, selTypes, selObs) {
+  const filtered = LOGE_DATA.filter(l =>
+    selTypes.includes(l.type) && selObs.includes(l.obedience)
+  );
+
+  if (groupBy === 'type') {
+    const types = ['loge', 'haut_grade'].filter(t => selTypes.includes(t));
+    return types.map(t => ({
+      label: TYPE_LABELS[t],
+      backgroundColor: TYPE_COLORS[t],
+      data: ANNEES.map(yr => filtered.filter(l => l.type === t)
+                                     .reduce((s, l) => s + (l.annees[String(yr)] || 0), 0)),
+      borderRadius: 2,
+      borderSkipped: false,
+    }));
+  } else {
+    const obs = [...new Set(filtered.map(l => l.obedience))].sort();
+    return obs.map((ob, i) => ({
+      label: ob,
+      backgroundColor: PALETTE[i % PALETTE.length],
+      data: ANNEES.map(yr => filtered.filter(l => l.obedience === ob)
+                                     .reduce((s, l) => s + (l.annees[String(yr)] || 0), 0)),
+      borderRadius: 2,
+      borderSkipped: false,
+    }));
+  }
+}
+
+function buildRecap(datasets) {
+  // En-tête
+  const head = document.getElementById('recapHead');
+  head.innerHTML = '<th class="ps-3 py-2">Groupe</th>' +
+    ANNEES.map(yr => `<th class="text-end py-2">${yr}</th>`).join('') +
+    '<th class="text-end pe-3 py-2 fw-bold">Total actuel</th>';
+
+  const tbody = document.getElementById('recapBody');
+  tbody.innerHTML = '';
+  const lastYr = String(ANNEES[ANNEES.length - 1]);
+
+  datasets.forEach(ds => {
+    const tr = document.createElement('tr');
+    const dot = `<span style="display:inline-block;width:10px;height:10px;background:${ds.backgroundColor};border-radius:2px;margin-right:6px;"></span>`;
+    tr.innerHTML = `<td class="ps-3 py-2">${dot}${ds.label}</td>` +
+      ds.data.map(v => `<td class="text-end py-2">${v > 0 ? v : '—'}</td>`).join('') +
+      `<td class="text-end pe-3 py-2 fw-bold">${ds.data[ANNEES.length - 1] > 0 ? ds.data[ANNEES.length - 1] : '—'}</td>`;
+    tbody.appendChild(tr);
+  });
+
+  // Ligne totaux
+  if (datasets.length > 1) {
+    const tr = document.createElement('tr');
+    tr.style.borderTop = '2px solid #E2E8F0';
+    tr.style.background = '#F8FAFC';
+    const totByYear = ANNEES.map((_, xi) => datasets.reduce((s, ds) => s + (ds.data[xi] || 0), 0));
+    tr.innerHTML = `<td class="ps-3 py-2 fw-bold">Total</td>` +
+      totByYear.map(v => `<td class="text-end py-2 fw-bold">${v > 0 ? v : '—'}</td>`).join('') +
+      `<td class="text-end pe-3 py-2 fw-bold">${totByYear[ANNEES.length - 1] > 0 ? totByYear[ANNEES.length - 1] : '—'}</td>`;
+    tbody.appendChild(tr);
+  }
+}
+
+function updateChart() {
+  const { groupBy, selTypes, selObs } = getFilters();
+  const datasets = buildDatasets(groupBy, selTypes, selObs);
+  chart.data.datasets = datasets;
+  chart.update();
+  buildRecap(datasets);
+}
+
+// Listeners
+document.querySelectorAll('input[name="groupBy"], .type-filter, .ob-filter')
+  .forEach(el => el.addEventListener('change', updateChart));
+
+document.getElementById('btnTout').addEventListener('click', () => {
+  document.querySelectorAll('.ob-filter').forEach(el => el.checked = true);
+  updateChart();
+});
+document.getElementById('btnAucun').addEventListener('click', () => {
+  document.querySelectorAll('.ob-filter').forEach(el => el.checked = false);
+  updateChart();
+});
+
+// Rendu initial
+updateChart();
+</script>
+{% endblock %}

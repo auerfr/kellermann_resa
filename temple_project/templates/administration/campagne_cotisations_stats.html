@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block title %}Stats campagne cotisations{% endblock %}
+{% block content %}
+
+<div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+  <div>
+    <h1 class="h3 mb-1" style="color:#0F2137;">📊 Suivi campagne cotisations</h1>
+    <p class="text-muted small mb-0">Effectifs déclarés · Évolution · Statut mise à jour</p>
+  </div>
+  <a href="{% url 'administration:campagne_cotisations' %}" class="btn btn-outline-secondary btn-sm">← Campagne</a>
+</div>
+
+{# ── Résumé ── #}
+<div class="row g-3 mb-4">
+  <div class="col-sm-3">
+    <div class="card border-0 shadow-sm text-center py-3">
+      <div class="h2 mb-0" style="color:#0F2137;">{{ nb_total }}</div>
+      <div class="small text-muted">Ateliers actifs</div>
+    </div>
+  </div>
+  <div class="col-sm-3">
+    <div class="card border-0 shadow-sm text-center py-3">
+      <div class="h2 mb-0" style="color:#0F2137;">{{ nb_envoye }}</div>
+      <div class="small text-muted">Emails envoyés</div>
+    </div>
+  </div>
+  <div class="col-sm-3">
+    <div class="card border-0 shadow-sm text-center py-3">
+      <div class="h2 mb-0 {% if nb_maj == nb_envoye and nb_envoye > 0 %}text-success{% else %}text-warning{% endif %}">{{ nb_maj }}</div>
+      <div class="small text-muted">Effectifs mis à jour</div>
+    </div>
+  </div>
+  <div class="col-sm-3">
+    <div class="card border-0 shadow-sm text-center py-3">
+      <div style="font-size:1.1rem;font-weight:700;color:#0F2137;">
+        {{ total_effectif_lb }} LB <span class="text-muted" style="font-size:.85rem;">·</span> {{ total_effectif_hg }} HG
+      </div>
+      <div class="small text-muted">Total membres déclarés</div>
+    </div>
+  </div>
+</div>
+
+{# ── Mises à jour récentes (7 derniers jours) ── #}
+{% if recentes %}
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center"
+       style="background:#15803d;color:white;font-size:12px;letter-spacing:.08em;text-transform:uppercase;">
+    <span>✓ Mises à jour cette semaine — {{ recentes|length }} atelier{{ recentes|length|pluralize }}</span>
+    <span style="font-size:11px;text-transform:none;letter-spacing:0;opacity:.8;">avant → après (variation)</span>
+  </div>
+  <div class="card-body p-0">
+    <table class="table table-sm align-middle mb-0" style="font-size:13px;">
+      <thead style="background:#f0fdf4;">
+        <tr>
+          <th class="ps-3">Atelier</th>
+          <th>Type</th>
+          <th>Date MàJ</th>
+          <th>Avant</th>
+          <th></th>
+          <th>Après</th>
+          <th>Variation</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in recentes %}
+        <tr>
+          <td class="ps-3 fw-semibold">{{ r.loge.nom }}</td>
+          <td>
+            {% if r.loge.type_loge == 'haut_grade' %}
+              <span class="badge" style="background:#1e3a5f;color:#C8A84B;">HG</span>
+            {% else %}
+              <span class="badge" style="background:#0F2137;color:#C8A84B;">LB</span>
+            {% endif %}
+          </td>
+          <td class="text-muted" style="font-size:12px;">{{ r.date|date:"d/m/Y H:i" }}</td>
+          <td style="font-variant-numeric:tabular-nums;">
+            {% if r.avant is not None %}
+              {{ r.avant }}
+            {% else %}
+              <span class="text-muted" title="Mise à jour antérieure au suivi historique">—</span>
+            {% endif %}
+          </td>
+          <td style="color:#9CA3AF;">→</td>
+          <td style="font-variant-numeric:tabular-nums;font-weight:600;">{{ r.apres }}</td>
+          <td>
+            {% if r.delta is not None %}
+              {% if r.delta > 0 %}
+                <span style="color:#15803d;font-weight:600;">▲ +{{ r.delta }}</span>
+              {% elif r.delta < 0 %}
+                <span style="color:#dc2626;font-weight:600;">▼ {{ r.delta }}</span>
+              {% else %}
+                <span style="color:#6B7280;">= inchangé</span>
+              {% endif %}
+            {% else %}
+              <span class="text-muted small">1ʳᵉ décl.</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="alert alert-light border mb-4 small">Aucune mise à jour d'effectif enregistrée au cours des 7 derniers jours.</div>
+{% endif %}
+
+{# ── Tableau ── #}
+<div class="card border-0 shadow-sm">
+  <div class="card-header d-flex justify-content-between align-items-center"
+       style="background:#0F2137;color:#C8A84B;font-size:12px;letter-spacing:.08em;text-transform:uppercase;">
+    <span>Détail par atelier</span>
+    <span style="color:#9CA3AF;font-size:11px;text-transform:none;letter-spacing:0;">
+      ↑↓ = évolution vs déclaration précédente
+    </span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0" style="font-size:13px;">
+      <thead style="background:#f8f9fa;">
+        <tr>
+          <th class="ps-3">Atelier</th>
+          <th>Type</th>
+          <th>Dernier email</th>
+          <th>Effectif actuel</th>
+          <th>Évolution</th>
+          <th>Historique</th>
+          <th class="pe-3">Statut</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td class="ps-3 fw-semibold">{{ row.loge.nom }}</td>
+          <td>
+            {% if row.loge.type_loge == 'haut_grade' %}
+              <span class="badge" style="background:#1e3a5f;color:#C8A84B;">HG</span>
+            {% else %}
+              <span class="badge" style="background:#0F2137;color:#C8A84B;">LB</span>
+            {% endif %}
+          </td>
+          <td class="text-muted" style="font-size:12px;">
+            {% if row.dernier_envoi %}{{ row.dernier_envoi.date_envoi|date:"d/m/Y" }}
+            {% else %}<span class="text-secondary">—</span>{% endif %}
+          </td>
+          <td>
+            {% if row.effectif %}
+              <strong>{{ row.effectif }}</strong>
+              {% if row.date_maj_effectif %}
+                <div class="text-muted" style="font-size:11px;">{{ row.date_maj_effectif|date:"d/m/Y" }}</div>
+              {% endif %}
+            {% else %}
+              <span class="text-secondary">0</span>
+            {% endif %}
+          </td>
+          <td style="white-space:nowrap;">
+            {% if row.tendance is not None %}
+              {% if row.tendance > 0 %}
+                <span style="color:#16a34a;font-weight:600;">▲ +{{ row.tendance }}</span>
+              {% elif row.tendance < 0 %}
+                <span style="color:#dc2626;font-weight:600;">▼ {{ row.tendance }}</span>
+              {% else %}
+                <span style="color:#6B7280;">= 0</span>
+              {% endif %}
+            {% else %}
+              <span class="text-secondary" style="font-size:11px;">première décl.</span>
+            {% endif %}
+          </td>
+          <td style="font-size:11px;color:#6B7280;white-space:nowrap;">
+            {% for h in row.historique %}
+              <span title="{{ h.enregistre_le|date:'d/m/Y H:i' }} — {{ h.get_source_display }}">{{ h.effectif_total }}</span>{% if not forloop.last %} → {% endif %}
+            {% empty %}
+              <span class="text-secondary">—</span>
+            {% endfor %}
+          </td>
+          <td class="pe-3">
+            {% if not row.dernier_envoi %}
+              <span class="badge bg-secondary">Non contacté</span>
+            {% elif row.maj_ok %}
+              <span class="badge bg-success">✓ À jour</span>
+            {% else %}
+              <span class="badge bg-warning text-dark">En attente</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-4">Aucun atelier actif.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}
