@@ -1,5 +1,5 @@
 """Page publique de dépôt (sans authentification)."""
-from django.db import transaction
+from django.db import models, transaction
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from . import mails, photos as photos_srv
 from .forms import SignalementForm
-from .models import Evenement, ParametresSignalements, Signalement
+from .models import Evenement, Lieu, ParametresSignalements, Signalement, Zone
 from .outils import hacher_ip, ip_client, url_absolue
 
 CLE_SESSION_RECETTE = "signalements_jeton_recette"
@@ -28,13 +28,23 @@ def _contexte(params, **extra):
     return {"params": params, "public": True, **extra}
 
 
+def _contexte_depot(params, **extra):
+    zones = list(Zone.objects.filter(actif=True))
+    lieux = (Lieu.objects.filter(actif=True).filter(models.Q(zone__isnull=True) | models.Q(zone__actif=True))
+             .select_related("zone").order_by("zone__ordre", "zone__nom", "nom"))
+    groupes = {}
+    for lieu in lieux:
+        groupes.setdefault(lieu.zone.nom if lieu.zone_id else "Toutes zones", []).append(lieu)
+    return _contexte(params, zones=zones, groupes_lieux=groupes, **extra)
+
+
 def depot(request):
     params = ParametresSignalements.get()
     if not acces_public_autorise(request, params):
         return render(request, "signalements/en_preparation.html", _contexte(params))
 
     if request.method != "POST":
-        return render(request, "signalements/depot.html", _contexte(params, form=SignalementForm()))
+        return render(request, "signalements/depot.html", _contexte_depot(params, form=SignalementForm()))
 
     ajax = request.headers.get("X-Requested-With") == "fetch"
     form = SignalementForm(request.POST)
@@ -74,13 +84,13 @@ def depot(request):
                 "champs": {k: [str(m) for m in v] for k, v in form.errors.items()},
             }, status=statut_http)
         return render(request, "signalements/depot.html",
-                      _contexte(params, form=form, erreurs=erreurs), status=statut_http)
+                      _contexte_depot(params, form=form, erreurs=erreurs), status=statut_http)
 
     d = form.cleaned_data
     with transaction.atomic():
         signalement = Signalement.creer(
             est_test=params.en_recette,
-            sujet=d["sujet"], lieu=d["lieu"] or None, description=d["description"],
+            sujet=d["sujet"], zone=d["zone"], lieu=d["lieu"] or None, description=d["description"],
             contact_nom=d["contact_nom"] or None, contact_tel=d["contact_tel"] or None,
             contact_mail=d["contact_mail"] or None, ip_hash=ip_hash,
         )

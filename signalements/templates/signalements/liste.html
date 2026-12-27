@@ -6,7 +6,7 @@
   <span class="text-muted small"><strong>{{ nb_ouverts }}</strong> ouvert{{ nb_ouverts|pluralize }}</span>
 </div>
 <form method="get" class="row g-2 mb-3">
-  <div class="col-6 col-md-3">
+  <div class="col-6 col-md-2">
     <select name="statut" class="form-select form-select-sm" aria-label="Statut">
       <option value="ouverts" {% if statut == 'ouverts' %}selected{% endif %}>Ouverts (hors fermés)</option>
       <option value="tous" {% if statut == 'tous' %}selected{% endif %}>Tous les statuts</option>
@@ -21,7 +21,14 @@
       {% for m in membres %}<option value="{{ m.pk }}" {% if assigne == m.pk|stringformat:'s' %}selected{% endif %}>{{ m }}</option>{% endfor %}
     </select>
   </div>
-  <div class="col-9 col-md-4"><input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Rechercher (sujet, lieu, description)"></div>
+  <div class="col-12 col-md-2">
+    <select name="zone" class="form-select form-select-sm" aria-label="Zone">
+      <option value="">Toutes les zones</option>
+      {% for z in zones %}<option value="{{ z.pk }}" {% if zone == z.pk|stringformat:'s' %}selected{% endif %}>{{ z.nom }}</option>{% endfor %}
+      <option value="aucune" {% if zone == 'aucune' %}selected{% endif %}>Zone non précisée</option>
+    </select>
+  </div>
+  <div class="col-9 col-md-3"><input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Rechercher (sujet, lieu, description)"></div>
   <div class="col-3 col-md-2"><button class="btn btn-sm sig-btn w-100">Filtrer</button></div>
 </form>
 
@@ -33,8 +40,8 @@
     <tr class="{% if s.est_ouvert and s.cree_le < seuil %}sig-ancien{% endif %}" onclick="location.href='{% url 'signalements:fiche' s.pk %}'" style="cursor:pointer">
       <td class="text-nowrap"><a href="{% url 'signalements:fiche' s.pk %}">{{ s.numero }}</a>{% if s.est_test %} <span class="badge bg-warning text-dark">TEST</span>{% endif %}</td>
       <td class="text-nowrap small">{{ s.cree_le|date:"d/m/Y" }}</td>
-      <td>{{ s.sujet }}<div class="d-md-none small text-muted">{{ s.lieu|default:"" }}{% if s.assigne_a %} · {{ s.assigne_a.nom_affiche }}{% endif %}</div></td>
-      <td class="d-none d-md-table-cell">{{ s.lieu|default:"—" }}</td>
+      <td>{{ s.sujet }}<div class="d-md-none small text-muted">{{ s.emplacement }}{% if s.assigne_a %} · {{ s.assigne_a.nom_affiche }}{% endif %}</div></td>
+      <td class="d-none d-md-table-cell">{{ s.emplacement|default:"—" }}</td>
       <td><span class="badge sig-statut-{{ s.statut }}">{{ s.get_statut_display }}</span></td>
       <td class="d-none d-md-table-cell">{{ s.assigne_a|default:"—" }}</td>
       <td>{{ s.anciennete_jours }}</td>

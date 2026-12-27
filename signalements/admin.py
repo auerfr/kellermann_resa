@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Evenement, MembreCA, ParametresSignalements, Photo, Signalement
+from .models import Evenement, Lieu, MembreCA, ParametresSignalements, Photo, Signalement, Zone
 
 
 @admin.register(ParametresSignalements)
@@ -52,7 +52,7 @@ class EvenementInline(admin.TabularInline):
 
 @admin.register(Signalement)
 class SignalementAdmin(admin.ModelAdmin):
-    list_display = ("numero", "cree_le", "sujet", "lieu", "statut", "assigne_a", "est_test")
+    list_display = ("numero", "cree_le", "sujet", "zone", "lieu", "statut", "assigne_a", "est_test")
     list_filter = ("statut", "est_test")
     search_fields = ("numero", "sujet", "lieu", "description")
     readonly_fields = [f.name for f in Signalement._meta.fields]
@@ -60,3 +60,17 @@ class SignalementAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False
+
+
+@admin.register(Zone)
+class ZoneAdmin(admin.ModelAdmin):
+    list_display = ("nom", "ordre", "actif")
+    list_editable = ("ordre", "actif")
+
+
+@admin.register(Lieu)
+class LieuAdmin(admin.ModelAdmin):
+    list_display = ("nom", "zone", "actif")
+    list_editable = ("actif",)
+    list_filter = ("zone", "actif")
+    search_fields = ("nom",)

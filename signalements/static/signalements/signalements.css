@@ -45,3 +45,6 @@ body { background: #F8FAFC; font-family: -apple-system, BlinkMacSystemFont, "Seg
 .sig-historique li.sig-ev-commentaire { border-left-color: var(--sig-or); }
 .sig-historique li.sig-ev-cloture { border-left-color: #16A34A; }
 .sig-ev-texte { background: #F8FAFC; border-radius: 6px; padding: .35rem .5rem; margin-top: .2rem; }
+
+.sig-zones { display: flex; flex-wrap: wrap; gap: .4rem; }
+.sig-zones .btn { border-radius: 999px; }

@@ -1,3 +1,45 @@
+/* Choix du lieu : la liste ne montre que les lieux de la zone cochée (et ceux « toutes zones »).
+   Sans JS, la liste complète reste groupée par zone. */
+(function () {
+  "use strict";
+  var select = document.getElementById("id_lieu_liste");
+  var bloc = document.getElementById("bloc-lieu-liste");
+  var label = document.getElementById("label-lieu");
+  if (!select || !bloc || !label) { return; }
+  var tous = Array.prototype.map.call(select.querySelectorAll("option[data-zone]"), function (o) {
+    return { valeur: o.value, texte: o.textContent, zone: o.getAttribute("data-zone") };
+  });
+  var radios = document.querySelectorAll('input[name="zone"]');
+
+  function zoneCochee() {
+    for (var i = 0; i < radios.length; i++) { if (radios[i].checked) { return radios[i].value; } }
+    return null;  // rien de coché : tous les lieux
+  }
+
+  function majLibelle() {
+    var precis = select.value && select.value !== "autre" && !bloc.classList.contains("d-none");
+    label.textContent = label.getAttribute(precis ? "data-precision" : "data-libre");
+  }
+
+  function filtrer() {
+    var zone = zoneCochee(), garde = select.value;
+    var visibles = tous.filter(function (l) { return zone === null || zone === "" || l.zone === "" || l.zone === zone; });
+    select.innerHTML = "";
+    select.appendChild(new Option("— Choisir —", ""));
+    visibles.forEach(function (l) { select.appendChild(new Option(l.texte, l.valeur)); });
+    select.appendChild(new Option("Autre (préciser ci-dessous)", "autre"));
+    select.value = garde;
+    if (select.value !== garde) { select.value = ""; }
+    bloc.classList.toggle("d-none", visibles.length === 0);
+    if (visibles.length === 0) { select.value = ""; }
+    majLibelle();
+  }
+
+  Array.prototype.forEach.call(radios, function (r) { r.addEventListener("change", filtrer); });
+  select.addEventListener("change", majLibelle);
+  if (tous.length) { filtrer(); }
+})();
+
 /* Page publique de dépôt : photos redimensionnées dans le navigateur, envoi sans perte.
    - validation du navigateur (required, minlength, maxlength) AVANT l'envoi ;
    - photos : côté le plus long ≤ 1600 px, JPEG 0,8, orientation respectée (EXIF retiré) ;

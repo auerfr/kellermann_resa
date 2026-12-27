@@ -12,7 +12,20 @@
     <div class="sig-carte mb-3">
       <div class="small text-muted">Déposé le {{ s.cree_le|date:"d/m/Y à H:i" }}</div>
       <h2 class="h5 mt-1">{{ s.sujet }}</h2>
-      <div class="mb-2"><strong>Lieu :</strong> {{ s.lieu|default:"non précisé" }}</div>
+      <div class="mb-2"><strong>Lieu :</strong> {{ s.emplacement|default:"non précisé" }}</div>
+      {% if lieu_a_ajouter %}
+      <details class="mb-2 small">
+        <summary class="text-muted">Ce lieu n'est pas dans la liste proposée : l'ajouter</summary>
+        <form method="post" action="{% url 'signalements:ajouter_lieu' s.pk %}" class="d-flex flex-wrap gap-2 mt-2">{% csrf_token %}
+          <input name="nom" value="{{ lieu_a_ajouter }}" class="form-control form-control-sm" style="max-width:16rem" maxlength="100" required aria-label="Nom du lieu">
+          <select name="zone" class="form-select form-select-sm" style="max-width:12rem" aria-label="Zone">
+            <option value="">Toutes zones</option>
+            {% for z in zones %}<option value="{{ z.pk }}" {% if s.zone_id == z.pk %}selected{% endif %}>{{ z.nom }}</option>{% endfor %}
+          </select>
+          <button class="btn btn-sm btn-outline-secondary">Ajouter à la liste</button>
+        </form>
+      </details>
+      {% endif %}
       <div class="sig-description">{{ s.description|linebreaksbr }}</div>
       {% if photos %}
       <div class="sig-apercus mt-3">
@@ -106,7 +119,11 @@
         <summary class="small">Corriger le sujet ou le lieu</summary>
         <form method="post" action="{% url 'signalements:corriger' s.pk %}" class="mt-2">{% csrf_token %}
           <input name="sujet" class="form-control form-control-sm mb-2" value="{{ s.sujet }}" required minlength="3" maxlength="120" aria-label="Sujet">
-          <input name="lieu" class="form-control form-control-sm mb-2" value="{{ s.lieu|default:'' }}" maxlength="100" aria-label="Lieu" placeholder="Lieu">
+          <select name="zone" class="form-select form-select-sm mb-2" aria-label="Zone">
+            <option value="">Zone : non précisée</option>
+            {% for z in zones %}<option value="{{ z.pk }}" {% if s.zone_id == z.pk %}selected{% endif %}>{{ z.nom }}</option>{% endfor %}
+          </select>
+          <input name="lieu" class="form-control form-control-sm mb-2" value="{{ s.lieu|default:'' }}" maxlength="210" aria-label="Lieu" placeholder="Lieu">
           <button class="btn btn-sm btn-outline-secondary">Enregistrer</button>
         </form>
       </details>

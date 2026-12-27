@@ -1,6 +1,8 @@
 from django import forms
 
-from .models import MembreCA, ParametresSignalements, Signalement
+from .models import Lieu, MembreCA, ParametresSignalements, Signalement, Zone
+
+AUTRE_LIEU = "autre"
 
 
 class SignalementForm(forms.Form):
@@ -8,6 +10,12 @@ class SignalementForm(forms.Form):
         "required": "Indiquez un sujet.",
         "min_length": "Le sujet doit faire au moins 3 caractères.",
     })
+    zone = forms.ModelChoiceField(queryset=Zone.objects.none(), required=False, error_messages={
+        "invalid_choice": "Zone inconnue : rechargez la page.",
+    })
+    # Id d'un lieu de la liste, « autre » ou vide.
+    lieu_liste = forms.CharField(required=False)
+    # Lieu en texte libre, ou précision quand un lieu de la liste est choisi.
     lieu = forms.CharField(label="Lieu", max_length=100, required=False)
     description = forms.CharField(label="Description", min_length=10, max_length=4000, widget=forms.Textarea,
                                   error_messages={
@@ -22,11 +30,30 @@ class SignalementForm(forms.Form):
     # Pot de miel : champ invisible, laissé vide par les humains.
     site_web = forms.CharField(required=False)
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["zone"].queryset = Zone.objects.filter(actif=True)
+
+    def clean_lieu_liste(self):
+        valeur = (self.cleaned_data.get("lieu_liste") or "").strip()
+        if valeur in ("", AUTRE_LIEU):
+            return None
+        lieu = Lieu.objects.filter(pk=valeur, actif=True).first() if valeur.isdigit() else None
+        if lieu is None:
+            raise forms.ValidationError("Ce lieu n'est plus proposé : choisissez-en un autre.")
+        return lieu
+
     def clean(self):
         donnees = super().clean()
         for champ in ("sujet", "lieu", "description", "contact_nom", "contact_tel"):
             if isinstance(donnees.get(champ), str):
                 donnees[champ] = donnees[champ].strip()
+        lieu_choisi = donnees.get("lieu_liste")
+        if lieu_choisi is not None:
+            # Le lieu de la liste est plus précis que la zone cochée.
+            if lieu_choisi.zone_id:
+                donnees["zone"] = lieu_choisi.zone
+            donnees["lieu"] = " — ".join(x for x in (lieu_choisi.nom, donnees.get("lieu")) if x)
         return donnees
 
 
@@ -57,7 +84,21 @@ class ClotureForm(forms.Form):
 
 class CorrectionForm(forms.Form):
     sujet = forms.CharField(min_length=3, max_length=120)
-    lieu = forms.CharField(max_length=100, required=False)
+    zone = forms.ModelChoiceField(queryset=Zone.objects.all(), required=False)
+    lieu = forms.CharField(max_length=210, required=False)
+
+
+class AjoutLieuForm(forms.Form):
+    nom = forms.CharField(max_length=100, error_messages={"required": "Indiquez le nom du lieu."})
+    zone = forms.ModelChoiceField(queryset=Zone.objects.all(), required=False)
+
+    def clean(self):
+        donnees = super().clean()
+        nom = (donnees.get("nom") or "").strip()
+        donnees["nom"] = nom
+        if nom and Lieu.existe(nom, donnees.get("zone")):
+            raise forms.ValidationError(f"« {nom} » existe déjà dans cette zone.")
+        return donnees
 
 
 class ParametresForm(forms.ModelForm):
@@ -95,3 +136,4 @@ class ParametresForm(forms.ModelForm):
         if not 0 <= n <= 10:
             raise forms.ValidationError("Entre 0 et 10.")
         return n
+

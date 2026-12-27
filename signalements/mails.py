@@ -50,7 +50,7 @@ def _url(url_site, chemin):
 
 
 def _lieu(s):
-    return s.lieu or "non précisé"
+    return s.emplacement or "non précisé"
 
 
 def mail_nouveau_signalement(signalement, url_site):

@@ -20,10 +20,39 @@
              value="{{ form.sujet.value|default:'' }}" placeholder="Ex. : fuite sous l'évier de la cuisine">
       <div class="sig-erreur" data-champ="sujet">{{ form.sujet.errors|join:" " }}</div>
     </div>
+    <fieldset class="mb-3" id="bloc-zones">
+      <legend class="form-label mb-1">Où ?</legend>
+      <div class="sig-zones" role="radiogroup">
+        {% with zone_choisie=form.zone.value|default:''|stringformat:'s' %}
+        {% for z in zones %}
+          <input type="radio" class="btn-check" name="zone" id="zone-{{ z.pk }}" value="{{ z.pk }}" autocomplete="off" {% if zone_choisie == z.pk|stringformat:'s' %}checked{% endif %}>
+          <label class="btn btn-outline-secondary btn-sm" for="zone-{{ z.pk }}">{{ z.nom }}</label>
+        {% endfor %}
+        <input type="radio" class="btn-check" name="zone" id="zone-aucune" value="" autocomplete="off" {% if zones and not zone_choisie and form.is_bound %}checked{% endif %}>
+        <label class="btn btn-outline-secondary btn-sm" for="zone-aucune">Autre / je ne sais pas</label>
+        {% endwith %}
+      </div>
+      <div class="sig-erreur" data-champ="zone">{{ form.zone.errors|join:" " }}</div>
+    </fieldset>
+    <div class="mb-3{% if not groupes_lieux %} d-none{% endif %}" id="bloc-lieu-liste">
+      <label for="id_lieu_liste" class="form-label">Quel endroit ?</label>
+      <select name="lieu_liste" id="id_lieu_liste" class="form-select">
+        {% with lieu_choisi=form.lieu_liste.value|default:'' %}
+        <option value="">— Choisir —</option>
+        {% for groupe, lieux in groupes_lieux.items %}
+          <optgroup label="{{ groupe }}">
+            {% for l in lieux %}<option value="{{ l.pk }}" data-zone="{{ l.zone_id|default:'' }}" {% if lieu_choisi == l.pk|stringformat:'s' %}selected{% endif %}>{{ l.nom }}</option>{% endfor %}
+          </optgroup>
+        {% endfor %}
+        <option value="autre" {% if lieu_choisi == 'autre' %}selected{% endif %}>Autre (préciser ci-dessous)</option>
+        {% endwith %}
+      </select>
+      <div class="sig-erreur" data-champ="lieu_liste">{{ form.lieu_liste.errors|join:" " }}</div>
+    </div>
     <div class="mb-3">
-      <label for="id_lieu" class="form-label">Lieu</label>
+      <label for="id_lieu" class="form-label" id="label-lieu" data-libre="{% if groupes_lieux %}Lieu (si absent de la liste){% else %}Lieu{% endif %}" data-precision="Précision (facultatif)">{% if groupes_lieux %}Lieu (si absent de la liste){% else %}Lieu{% endif %}</label>
       <input type="text" name="lieu" id="id_lieu" class="form-control" maxlength="100" value="{{ form.lieu.value|default:'' }}"
-             placeholder="Ex. : cuisine, hall, sanitaires…">
+             placeholder="Ex. : escalier principal, cuisine, sanitaires…">
       <div class="sig-erreur" data-champ="lieu">{{ form.lieu.errors|join:" " }}</div>
     </div>
     <div class="mb-3">
