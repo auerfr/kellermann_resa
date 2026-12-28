@@ -270,3 +270,31 @@ def supprimer_signalement(request, pk):
     return rendu(request, "signalements/gestion/supprimer.html", {
         "s": s, "nb_photos": s.photos.count(), "nb_evenements": s.evenements.count(),
     })
+
+
+@administrateur_requis
+@require_POST
+def supprimer_lot(request):
+    """Suppression en bloc depuis la liste : page de confirmation, puis « SUPPRIMER » à taper."""
+    ids = [int(i) for i in request.POST.getlist("ids") if i.isdigit()]
+    selection = list(Signalement.objects.filter(pk__in=ids).order_by("cree_le"))
+    if not selection:
+        messages.info(request, "Aucun signalement sélectionné.")
+        return redirect("signalements:liste")
+    if request.POST.get("confirmation", "").strip().upper() == "SUPPRIMER":
+        numeros, nb_photos = [], 0
+        for s in selection:
+            numeros.append(s.numero)
+            nb_photos += s.photos.count()
+            s.delete()  # photos, fichiers et historique compris
+        logger.warning("Signalements : %s supprimé(s) en bloc par %s (%d photo(s)).",
+                       ", ".join(numeros), request.user.username, nb_photos)
+        messages.success(request, f"{len(numeros)} signalement{'s' if len(numeros) > 1 else ''} "
+                                  f"supprimé{'s' if len(numeros) > 1 else ''} définitivement : {', '.join(numeros)}.")
+        return redirect("signalements:liste")
+    return rendu(request, "signalements/gestion/supprimer_lot.html", {
+        "selection": selection,
+        "nb_photos": sum(s.photos.count() for s in selection),
+        "ouverts": [s for s in selection if s.est_ouvert],
+        "confirmation_erronee": "confirmation" in request.POST,
+    })

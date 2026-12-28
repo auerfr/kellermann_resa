@@ -96,6 +96,7 @@ Une nouvelle version a été déployée le 27/12/2026 au soir : les lignes marqu
 | D7 | (Administrateur) Dans une fiche de test, « Supprimer ce signalement… », tapez un mauvais numéro, puis le bon. | Mauvais numéro : rien n'est supprimé. Bon numéro : signalement, photos et historique supprimés. Un membre du CA ne voit pas le bouton. | OK (François-Régis) |
 | D8 | (Membre ou administrateur) Page « Lieux » : ajoutez un lieu ; depuis une fiche au lieu saisi librement, « l'ajouter » à la liste. | Le lieu apparaît ensuite dans la liste de la page de dépôt. | OK (François-Régis) |
 | D9 | (Administrateur) Page « Membres » → « Ajouter un membre » avec une adresse de test, invitation cochée ; puis avec l'adresse d'un compte existant. | Membre créé et invitation reçue ; adresse déjà utilisée : refus avec explication, rien n'est créé. | **À faire** |
+| D10 | (Administrateur, sur PC) Dans la liste, cochez deux signalements de test, « Supprimer la sélection… », tapez d'abord un mauvais mot, puis `SUPPRIMER`. | Page de confirmation listant les signalements ; mauvais mot : rien n'est supprimé ; `SUPPRIMER` : les deux disparaissent. Les membres non administrateurs ne voient pas les cases. | **À faire** |
 
 ### E. Points vérifiés par les tests automatiques (rien à faire sur téléphone)
 

@@ -22,6 +22,7 @@ urlpatterns = [
     path("ca/signalements/<int:pk>/corriger/", views_ca.corriger, name="corriger"),
     path("ca/signalements/<int:pk>/ajouter-lieu/", views_ca.ajouter_lieu, name="ajouter_lieu"),
     path("ca/signalements/<int:pk>/supprimer/", views_gestion.supprimer_signalement, name="supprimer"),
+    path("ca/signalements/supprimer/", views_gestion.supprimer_lot, name="supprimer_lot"),
     path("ca/signalements/lieux/", views_gestion.lieux, name="lieux"),
     path("ca/signalements/photos/<uuid:uuid>/", views_ca.photo, name="photo"),
 

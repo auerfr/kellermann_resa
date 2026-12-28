@@ -52,12 +52,18 @@
   {% endfor %}
 </div>
 
+{% if est_admin %}<form method="post" action="{% url 'signalements:supprimer_lot' %}" id="form-lot" class="d-none d-md-block">{% csrf_token %}
+<div class="d-flex justify-content-end mb-2">
+  <button class="btn btn-sm btn-outline-danger" id="btn-lot" disabled>Supprimer la sélection (<span id="nb-lot">0</span>)…</button>
+</div>
+{% endif %}
 <div class="table-responsive d-none d-md-block">
 <table class="table table-sm table-hover align-middle sig-table">
-  <thead><tr><th>N°</th><th>Date</th><th>Sujet</th><th class="d-none d-md-table-cell">Lieu</th><th>Statut</th><th class="d-none d-md-table-cell">Assigné</th><th title="Ancienneté en jours">Jours</th><th></th></tr></thead>
+  <thead><tr>{% if est_admin %}<th style="width:2rem"><input type="checkbox" class="form-check-input" id="lot-tout" title="Tout sélectionner" aria-label="Tout sélectionner"></th>{% endif %}<th>N°</th><th>Date</th><th>Sujet</th><th class="d-none d-md-table-cell">Lieu</th><th>Statut</th><th class="d-none d-md-table-cell">Assigné</th><th title="Ancienneté en jours">Jours</th><th></th></tr></thead>
   <tbody>
   {% for s in signalements %}
     <tr class="{% if s.est_ouvert and s.cree_le < seuil %}sig-ancien{% endif %}" onclick="location.href='{% url 'signalements:fiche' s.pk %}'" style="cursor:pointer">
+      {% if est_admin %}<td onclick="event.stopPropagation()"><input type="checkbox" class="form-check-input sig-lot" name="ids" value="{{ s.pk }}" aria-label="Sélectionner {{ s.numero }}"></td>{% endif %}
       <td class="text-nowrap"><a href="{% url 'signalements:fiche' s.pk %}">{{ s.numero }}</a>{% if s.est_test %} <span class="badge bg-warning text-dark">TEST</span>{% endif %}</td>
       <td class="text-nowrap small">{{ s.cree_le|date:"d/m/Y" }}</td>
       <td>{{ s.sujet }}<div class="d-md-none small text-muted">{{ s.emplacement }}{% if s.assigne_a %} · {{ s.assigne_a.nom_affiche }}{% endif %}</div></td>
@@ -68,9 +74,28 @@
       <td>{% if s.nb_photos %}<span title="{{ s.nb_photos }} photo{{ s.nb_photos|pluralize }}">📷</span>{% endif %}</td>
     </tr>
   {% empty %}
-    <tr><td colspan="8" class="text-center text-muted py-4">Aucun signalement.</td></tr>
+    <tr><td colspan="9" class="text-center text-muted py-4">Aucun signalement.</td></tr>
   {% endfor %}
   </tbody>
 </table>
 </div>
+{% if est_admin %}</form>{% endif %}
 {% endblock %}
+{% block scripts %}{% if est_admin %}
+<script>
+(function () {
+  var cases = document.querySelectorAll(".sig-lot"), tout = document.getElementById("lot-tout");
+  var btn = document.getElementById("btn-lot"), nb = document.getElementById("nb-lot");
+  function maj() {
+    var n = document.querySelectorAll(".sig-lot:checked").length;
+    nb.textContent = n; btn.disabled = n === 0;
+    tout.checked = n > 0 && n === cases.length; tout.indeterminate = n > 0 && n < cases.length;
+  }
+  Array.prototype.forEach.call(cases, function (c) { c.addEventListener("change", maj); });
+  tout.addEventListener("change", function () {
+    Array.prototype.forEach.call(cases, function (c) { c.checked = tout.checked; }); maj();
+  });
+  maj();
+})();
+</script>
+{% endif %}{% endblock %}
