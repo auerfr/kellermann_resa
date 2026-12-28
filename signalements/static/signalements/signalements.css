@@ -100,3 +100,13 @@ body { background: #F8FAFC; font-family: -apple-system, BlinkMacSystemFont, "Seg
 .sig-sujet { flex: 0 0 auto; border: 1px solid #CBD5E1; background: #F8FAFC; color: #0F2137; border-radius: 999px;
   padding: .35rem .7rem; font-size: .85rem; min-height: 38px; white-space: nowrap; }
 .sig-sujet.actif { background: #0F2137; color: #fff; border-color: #0F2137; }
+
+/* Photos : « Prendre une photo » et « Choisir dans la galerie » côte à côte ;
+   sur ordinateur (souris), seul le choix de fichiers est utile. */
+.sig-boutons-photos { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.sig-boutons-photos > div { position: relative; }
+.sig-boutons-photos .sig-btn-photos { height: 100%; padding: .4rem .5rem; font-size: .95rem; }
+@media (hover: hover) and (pointer: fine) {
+  .sig-boutons-photos { grid-template-columns: 1fr; }
+  .sig-photo-camera { display: none; }
+}

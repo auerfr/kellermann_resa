@@ -152,6 +152,12 @@ def membres(request):
             return redirect("signalements:membres")
     elif request.method == "POST":
         for m in liste:
+            erreur = _changer_mail(m, request.POST.get(f"mail_{m.pk}"))
+            if erreur:
+                messages.error(request, erreur)
+            elif erreur is False:
+                messages.success(request, f"Adresse de {m} remplacée par {m.mail} : c'est aussi son nouvel "
+                                          "identifiant de connexion ; son mot de passe ne change pas.")
             notifie = f"notifie_{m.pk}" in request.POST
             actif = f"actif_{m.pk}" in request.POST
             if (m.notifie_nouveaux, m.actif) != (notifie, actif):
@@ -160,6 +166,35 @@ def membres(request):
         messages.success(request, "Membres mis à jour.")
         return redirect("signalements:membres")
     return rendu(request, "signalements/gestion/membres.html", {"liste": liste, "form_ajout": form_ajout})
+
+
+def _changer_mail(membre, saisie):
+    """Remplace l'adresse (et donc l'identifiant) d'un membre.
+    Renvoie None si rien ne change, False si c'est fait, ou un message d'erreur."""
+    from django.core.exceptions import ValidationError
+    from django.core.validators import validate_email
+
+    from .comptes import compte_en_conflit, nom_utilisateur
+    if saisie is None:
+        return None
+    mail = saisie.strip().lower()
+    if not mail or mail == membre.mail.lower():
+        return None
+    try:
+        validate_email(mail)
+    except ValidationError:
+        return f"Adresse invalide pour {membre} : « {saisie.strip()} ». Rien n'a été changé pour ce membre."
+    if compte_en_conflit(mail, membre):
+        return (f"L'adresse {mail} appartient déjà à un autre compte du site : "
+                f"l'adresse de {membre} n'a pas été changée.")
+    ancienne = membre.mail
+    user = membre.user
+    user.email, user.username = mail, nom_utilisateur(mail)
+    user.save(update_fields=["email", "username"])
+    membre.mail = mail
+    membre.save(update_fields=["mail"])
+    logger.warning("Signalements : adresse de %s changée (%s -> %s).", membre, ancienne, mail)
+    return False
 
 
 @require_POST
