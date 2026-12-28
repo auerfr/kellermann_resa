@@ -29,6 +29,9 @@ Rôles :
 - [ ] Ordinateur relié au vidéoprojecteur : un onglet sur la **liste** (`/ca/signalements/`), connecté avec un **compte de membre du CA** et non avec le compte administrateur, plus un onglet sur la **boîte mail** du présentateur.
 - [ ] Vérifier le réseau de la salle, Wi-Fi ou 4G, avec un dépôt d'essai, puis le supprimer.
 - [ ] Le volontaire a un téléphone chargé, avec l'appareil photo autorisé pour le navigateur.
+- [ ] **Plan B si le réseau fait défaut** : avoir sur l'ordinateur les deux vidéos de démonstration
+  (`demo-signalements-mobile.mp4`, 48 s, et `demo-signalements-ordinateur.mp4`, 43 s, avec données fictives).
+  Elles déroulent le même scénario avec des légendes. Elles ne sont pas dans le dépôt : les demander au développeur.
 
 ## Déroulé
 
