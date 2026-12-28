@@ -17,10 +17,11 @@
         dernierChoix = b.getAttribute("data-sujet");
         sujet.value = dernierChoix + " ";
         sujet.dispatchEvent(new Event("input", { bubbles: true }));
+        // Seule la pastille qui a réellement rempli le sujet apparaît sélectionnée.
+        Array.prototype.forEach.call(document.querySelectorAll(".sig-sujet"), function (x) {
+          x.classList.toggle("actif", x === b);
+        });
       }
-      Array.prototype.forEach.call(document.querySelectorAll(".sig-sujet"), function (x) {
-        x.classList.toggle("actif", x === b);
-      });
       sujet.focus({ preventScroll: true });
       var fin = sujet.value.length;
       try { sujet.setSelectionRange(fin, fin); } catch (e) { /* navigateurs anciens */ }
@@ -167,7 +168,8 @@
 
   var COTE_MAX = 1280, QUALITE = 0.75;
   var max = parseInt(form.getAttribute("data-max-photos"), 10) || 0;
-  var input = document.getElementById("id_photos");
+  // Deux entrées : appareil photo (capture, indispensable sur Android 14+) et galerie.
+  var entrees = Array.prototype.slice.call(document.querySelectorAll(".sig-entree-photos"));
   var apercus = document.getElementById("apercu-photos");
   var msgPhotos = document.getElementById("msg-photos");
   var zoneErreurs = document.getElementById("erreurs-envoi");
@@ -246,10 +248,10 @@
       div.appendChild(suppr);
       apercus.appendChild(div);
     });
-    input.disabled = photos.length >= max;
+    entrees.forEach(function (e) { e.disabled = photos.length >= max; });
   }
 
-  input.addEventListener("change", function () {
+  entrees.forEach(function (input) { input.addEventListener("change", function () {
     var fichiers = Array.prototype.slice.call(input.files || []);
     input.value = "";  // les photos préparées sont envoyées à part
     msgPhotos.textContent = "";
@@ -274,7 +276,7 @@
       }).then(majApercus);
     });
     majApercus();
-  });
+  }); });
 
   function afficherErreurs(data) {
     var lignes = (data.erreurs || []).slice();

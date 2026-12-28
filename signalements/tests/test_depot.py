@@ -34,7 +34,10 @@ class FormulairePublicTests(BaseSignalements):
         self.assertContains(r, 'aria-describedby="aide-dictee"')
         self.assertNotContains(r, "🎤")
         self.assertContains(r, 'accept="image/*" multiple')
-        self.assertNotContains(r, "capture")
+        # Galerie sans « capture » (choix libre), plus un bouton appareil photo dédié (Android 14+).
+        self.assertContains(r, 'id="id_photos" class="sig-fichier sig-entree-photos" accept="image/*" multiple>')
+        self.assertContains(r, 'id="id_photos_camera" class="sig-fichier sig-entree-photos" accept="image/*" capture="environment">')
+        self.assertContains(r, "Prendre une photo")
         self.assertContains(r, 'minlength="10" maxlength="4000"')
 
     def test_creation_valide(self):

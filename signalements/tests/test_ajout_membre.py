@@ -93,3 +93,53 @@ class MobileTests(BaseSignalements):
         r = self.client.get("/ca/signalements/")
         self.assertContains(r, 'class="sig-carte-sig')
         self.assertContains(r, "Porte qui grince", count=2)
+
+
+class ChangementMailTests(BaseSignalements):
+    def setUp(self):
+        super().setUp()
+        self.admin = self.creer_admin()
+        self.gaetan = self.creer_membre("Gaétan", "gaetan@example.org")
+        self.gaetan.user.set_password("MotDePasse-Test-123")
+        self.gaetan.user.save()
+        self.client.force_login(self.admin)
+
+    def enregistrer(self, mail, **extra):
+        d = {f"mail_{self.gaetan.pk}": mail, f"actif_{self.gaetan.pk}": "on", f"notifie_{self.gaetan.pk}": "on"}
+        d.update(extra)
+        return self.client.post(URL, d, follow=True)
+
+    def test_changement_d_adresse_et_identifiant_mot_de_passe_conserve(self):
+        with self.assertLogs("signalements.views_gestion", "WARNING"):
+            r = self.enregistrer(" Gaetan+CA@Example.org ")
+        self.assertContains(r, "son mot de passe ne change pas")
+        self.gaetan.refresh_from_db()
+        self.assertEqual(self.gaetan.mail, "gaetan+ca@example.org")
+        self.assertEqual((self.gaetan.user.email, self.gaetan.user.username),
+                         ("gaetan+ca@example.org", "ca.gaetan+ca@example.org"))
+        self.assertTrue(self.gaetan.notifie_nouveaux)
+        self.client.logout()
+        r = self.client.post("/ca/signalements/connexion/",
+                             {"identifiant": "gaetan+ca@example.org", "mot_de_passe": "MotDePasse-Test-123"})
+        self.assertEqual(r.status_code, 302)
+        self.client.logout()
+        r = self.client.post("/ca/signalements/connexion/",
+                             {"identifiant": "gaetan@example.org", "mot_de_passe": "MotDePasse-Test-123"})
+        self.assertEqual(r.status_code, 200)  # l'ancienne adresse ne fonctionne plus
+
+    def test_adresse_deja_utilisee_ou_invalide(self):
+        self.creer_membre("Alice", "alice@example.org")
+        r = self.enregistrer("alice@example.org")
+        self.assertContains(r, "appartient déjà à un autre compte")
+        r = self.enregistrer("admin@example.org")
+        self.assertContains(r, "appartient déjà à un autre compte")
+        r = self.enregistrer("pas-une-adresse")
+        self.assertContains(r, "Adresse invalide")
+        self.gaetan.refresh_from_db()
+        self.assertEqual(self.gaetan.mail, "gaetan@example.org")
+
+    def test_meme_adresse_rien_ne_change(self):
+        r = self.enregistrer("GAETAN@example.org")
+        self.assertNotContains(r, "remplacée")
+        self.gaetan.refresh_from_db()
+        self.assertEqual(self.gaetan.user.username, "ca.gaetan@example.org")

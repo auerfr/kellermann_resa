@@ -70,8 +70,16 @@
     </div>
     <div class="mb-3">
       <div class="form-label mb-1">Photos <span class="text-muted small">({{ params.nb_photos_max }} maximum, facultatif)</span></div>
-      <input type="file" name="photos" id="id_photos" class="sig-fichier" accept="image/*" multiple>
-      <label for="id_photos" class="btn btn-outline-secondary w-100 sig-btn-photos">📷 Prendre ou choisir des photos</label>
+      <div class="sig-boutons-photos">
+        <div class="sig-photo-camera">
+          <input type="file" name="photos" id="id_photos_camera" class="sig-fichier sig-entree-photos" accept="image/*" capture="environment">
+          <label for="id_photos_camera" class="btn btn-outline-secondary w-100 sig-btn-photos">📷 Prendre une photo</label>
+        </div>
+        <div>
+          <input type="file" name="photos" id="id_photos" class="sig-fichier sig-entree-photos" accept="image/*" multiple>
+          <label for="id_photos" class="btn btn-outline-secondary w-100 sig-btn-photos">🖼️ Choisir dans la galerie</label>
+        </div>
+      </div>
       <div id="msg-photos" class="small text-danger mt-1" aria-live="polite"></div>
       <div id="apercu-photos" class="sig-apercus"></div>
     </div>
