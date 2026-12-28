@@ -8,8 +8,8 @@ from django.utils import timezone
 NOM_GROUPE_CA = "CA Signalements"
 
 TEXTE_BANDEAU_URGENCE_DEFAUT = (
-    "Urgence (feu, fuite de gaz, blessé) : appelez le 18 ou le 112, puis le président. "
-    "Ce formulaire n'est pas suivi en temps réel."
+    "Urgence : n'utilisez pas ce formulaire. "
+    "Feu, gaz, blessé : sortez si nécessaire et appelez le 112 ou le 18, puis le président."
 )
 TEXTE_MENTIONS_DEFAUT = (
     "Les informations saisies sont transmises aux membres du CA de l'association Kellermann "
@@ -31,7 +31,7 @@ class ParametresSignalements(models.Model):
     texte_bandeau_urgence = models.TextField("Texte du bandeau d'urgence", default=TEXTE_BANDEAU_URGENCE_DEFAUT)
     telephone_president = models.CharField(
         "Téléphone du président", max_length=30, blank=True,
-        help_text="Facultatif. Affiché dans le bandeau d'urgence.")
+        help_text="Facultatif. Affiché, cliquable, après « le président » dans le bandeau d'urgence.")
     texte_mentions = models.TextField(
         "Mentions sous le formulaire", default=TEXTE_MENTIONS_DEFAUT,
         help_text="Pensez à mettre à jour la durée si vous modifiez la durée de rétention.")

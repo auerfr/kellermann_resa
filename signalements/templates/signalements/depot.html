@@ -63,12 +63,9 @@
     </div>
     <div class="mb-3">
       <label for="id_description" class="form-label">Description <span class="text-danger">*</span></label>
-      <div class="sig-dictee" id="aide-dictee">
-        <span class="sig-dictee-icone" aria-hidden="true">🎤</span>
-        <span><strong>Pas envie d'écrire ?</strong> Touchez la zone ci-dessous, puis le <strong>micro</strong> de votre clavier, et parlez.</span>
-      </div>
       <textarea name="description" id="id_description" class="form-control" rows="5" required minlength="10" maxlength="4000" aria-describedby="aide-dictee"
                 placeholder="Décrivez le problème : quoi, depuis quand, détails utiles…">{{ form.description.value|default:'' }}</textarea>
+      <div class="form-text" id="aide-dictee">Astuce : vous pouvez dicter avec le micro de votre clavier.</div>
       <div class="sig-erreur" data-champ="description">{{ form.description.errors|join:" " }}</div>
     </div>
     <div class="mb-3">

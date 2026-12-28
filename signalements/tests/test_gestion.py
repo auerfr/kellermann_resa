@@ -258,7 +258,8 @@ class InitialisationTests(BaseSignalements):
         self.assertEqual((p.mode, p.duree_retention_mois, p.nb_photos_max, p.limite_envois_par_heure,
                           p.seuil_anciennete_jours), ("recette", 6, 3, 5, 14))
         self.assertEqual(p.mails_recette, "")
-        self.assertIn("appelez le 18 ou le 112", p.texte_bandeau_urgence)
+        self.assertIn("n'utilisez pas ce formulaire", p.texte_bandeau_urgence)
+        self.assertIn("appelez le 112 ou le 18", p.texte_bandeau_urgence)
 
     def test_signalement_ancien_surligne(self):
         m = self.creer_membre("Alice", "alice@example.org")

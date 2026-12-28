@@ -1,4 +1,6 @@
 """Back-office : liste, fiche, actions de traitement, photos, connexion et compte."""
+import unicodedata
+
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.views import PasswordResetConfirmView
@@ -101,6 +103,29 @@ def mdp_termine(request):
 
 # ── Liste et fiche ───────────────────────────────────────────────────────────
 
+
+def normaliser_recherche(texte):
+    """Minuscules, sans accents, apostrophes et tirets typographiques unifiés."""
+    texte = unicodedata.normalize("NFKD", texte or "")
+    texte = "".join(c for c in texte if not unicodedata.combining(c)).lower()
+    for a, b in (("’", "'"), ("‘", "'"), ("ʼ", "'"), ("`", "'"), ("´", "'"), ("œ", "oe"), ("æ", "ae"),
+                 ("–", "-"), ("—", "-")):
+        texte = texte.replace(a, b)
+    return texte
+
+
+def _ids_correspondants(qs, q):
+    """Signalements dont numéro, sujet, zone, lieu ou description contiennent tous les mots cherchés.
+    Fait en Python : volume modeste, et SQLite ne sait comparer ni sans accents ni sans casse hors ASCII."""
+    mots = normaliser_recherche(q).split()
+    ids = []
+    for pk, *champs in qs.values_list("pk", "numero", "sujet", "zone__nom", "lieu", "description"):
+        texte = normaliser_recherche(" ".join(c for c in champs if c))
+        if all(m in texte for m in mots):
+            ids.append(pk)
+    return ids
+
+
 @consultation_requise
 def liste(request):
     params = ParametresSignalements.get()
@@ -133,8 +158,7 @@ def liste(request):
 
     q = request.GET.get("q", "").strip()
     if q:
-        qs = qs.filter(Q(sujet__icontains=q) | Q(lieu__icontains=q) | Q(description__icontains=q)
-                       | Q(numero__icontains=q))
+        qs = qs.filter(pk__in=_ids_correspondants(qs, q))
 
     seuil = timezone.now() - timezone.timedelta(days=params.seuil_anciennete_jours)
     return rendu(request, "signalements/liste.html", {

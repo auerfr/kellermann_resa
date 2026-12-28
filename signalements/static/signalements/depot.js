@@ -7,19 +7,23 @@
   var sujet = document.getElementById("id_sujet");
   var description = document.getElementById("id_description");
 
-  // Sujets fréquents : remplissent le sujet (sans écraser un texte tapé), puis passent à la description.
+  // Sujets fréquents : remplissent le sujet (sans écraser un texte tapé) et laissent le curseur
+  // juste après, pour pouvoir le compléter (demande de Gaétan, 2e recette).
   var dernierChoix = "";
   Array.prototype.forEach.call(document.querySelectorAll(".sig-sujet"), function (b) {
     b.addEventListener("click", function () {
-      if (!sujet.value.trim() || sujet.value === dernierChoix) {
-        sujet.value = dernierChoix = b.getAttribute("data-sujet");
+      var actuel = sujet.value.trim();
+      if (!actuel || actuel === dernierChoix) {
+        dernierChoix = b.getAttribute("data-sujet");
+        sujet.value = dernierChoix + " ";
         sujet.dispatchEvent(new Event("input", { bubbles: true }));
       }
       Array.prototype.forEach.call(document.querySelectorAll(".sig-sujet"), function (x) {
         x.classList.toggle("actif", x === b);
       });
-      description.focus({ preventScroll: true });
-      description.scrollIntoView({ behavior: "smooth", block: "center" });
+      sujet.focus({ preventScroll: true });
+      var fin = sujet.value.length;
+      try { sujet.setSelectionRange(fin, fin); } catch (e) { /* navigateurs anciens */ }
     });
   });
 
