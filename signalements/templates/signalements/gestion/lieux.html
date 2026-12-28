@@ -3,15 +3,17 @@
 {% block content %}
 <h1 class="h4">Lieux proposés sur la page de dépôt</h1>
 <p class="small text-muted">Le déclarant choisit d'abord une zone, puis un lieu de cette zone ; il peut toujours saisir un lieu en texte libre.
-Un lieu sans zone (escalier, ascenseur…) est proposé dans toutes les zones. Pour retirer un lieu ou une zone, décochez « Actif » : les signalements déjà déposés gardent leur lieu.</p>
-<form method="post">{% csrf_token %}
+Un lieu sans zone (escalier, ascenseur…) est proposé dans toutes les zones.
+Modifiez directement les noms, ajoutez autant de lignes que nécessaire, puis enregistrez une seule fois.
+Pour retirer un lieu ou une zone, décochez « Actif » ou utilisez 🗑 : si des signalements y sont rattachés, vous serez averti avant toute suppression.</p>
+<form method="post" id="form-lieux">{% csrf_token %}
 
 <div class="sig-carte mb-3">
   <h2 class="h6">Lieux</h2>
   <div class="table-responsive">
   <table class="table table-sm align-middle mb-2">
-    <thead><tr><th>Nom</th><th>Zone</th><th class="text-center">Actif</th></tr></thead>
-    <tbody>
+    <thead><tr><th>Nom</th><th>Zone</th><th class="text-center">Actif</th><th class="text-center" style="width:7rem">Signalements</th><th style="width:3rem"></th></tr></thead>
+    <tbody id="corps-lieux">
     {% for l in liste_lieux %}
       <tr class="{% if not l.actif %}text-muted{% endif %}">
         <td><input name="lieu_nom_{{ l.pk }}" value="{{ l.nom }}" class="form-control form-control-sm" maxlength="100" required aria-label="Nom du lieu"></td>
@@ -20,47 +22,105 @@ Un lieu sans zone (escalier, ascenseur…) est proposé dans toutes les zones. P
           {% for z in zones %}<option value="{{ z.pk }}" {% if l.zone_id == z.pk %}selected{% endif %}>{{ z.nom }}{% if not z.actif %} (inactive){% endif %}</option>{% endfor %}
         </select></td>
         <td class="text-center"><input class="form-check-input" type="checkbox" name="lieu_actif_{{ l.pk }}" {% if l.actif %}checked{% endif %} aria-label="Actif"></td>
+        <td class="text-center small">{% if l.nb_signalements %}{{ l.nb_signalements }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+        <td class="text-end"><a href="{% url 'signalements:supprimer_lieu' l.pk %}" class="btn btn-sm btn-outline-danger sig-suppr" title="Supprimer « {{ l.nom }} »" aria-label="Supprimer {{ l.nom }}">🗑</a></td>
       </tr>
     {% empty %}
-      <tr><td colspan="3" class="text-muted small">Aucun lieu pour l'instant : les déclarants saisissent le lieu en texte libre.</td></tr>
+      <tr><td colspan="5" class="text-muted small">Aucun lieu pour l'instant : les déclarants saisissent le lieu en texte libre.</td></tr>
     {% endfor %}
-      <tr class="table-light">
+      <tr class="table-light sig-nouvelle-ligne" data-type="lieu">
         <td><input name="nouveau_lieu_nom" class="form-control form-control-sm" maxlength="100" placeholder="Nouveau lieu (ex. : Temple A)" aria-label="Nouveau lieu"></td>
         <td><select name="nouveau_lieu_zone" class="form-select form-select-sm" aria-label="Zone du nouveau lieu">
           <option value="">Toutes zones</option>
           {% for z in zones %}{% if z.actif %}<option value="{{ z.pk }}">{{ z.nom }}</option>{% endif %}{% endfor %}
         </select></td>
-        <td></td>
+        <td colspan="3"><button type="button" class="btn btn-sm btn-link text-danger p-0 sig-retirer-ligne d-none" aria-label="Retirer cette ligne">Retirer</button></td>
       </tr>
     </tbody>
   </table>
   </div>
+  <button type="button" class="btn btn-sm btn-outline-primary sig-ajouter-ligne" data-type="lieu">＋ Ajouter une ligne</button>
+  <span class="form-text ms-2">Astuce : la touche Entrée dans une nouvelle ligne en ajoute une autre, avec la même zone.</span>
 </div>
 
 <div class="sig-carte mb-3">
   <h2 class="h6">Zones</h2>
   <div class="table-responsive">
   <table class="table table-sm align-middle mb-2">
-    <thead><tr><th>Nom</th><th style="width:7rem">Ordre</th><th class="text-center">Actif</th></tr></thead>
-    <tbody>
+    <thead><tr><th>Nom</th><th style="width:7rem">Ordre</th><th class="text-center">Actif</th><th class="text-center" style="width:7rem">Signalements</th><th style="width:3rem"></th></tr></thead>
+    <tbody id="corps-zones">
     {% for z in zones %}
       <tr class="{% if not z.actif %}text-muted{% endif %}">
         <td><input name="zone_nom_{{ z.pk }}" value="{{ z.nom }}" class="form-control form-control-sm" maxlength="60" required aria-label="Nom de la zone"></td>
         <td><input name="zone_ordre_{{ z.pk }}" value="{{ z.ordre }}" type="number" min="0" class="form-control form-control-sm" aria-label="Ordre"></td>
         <td class="text-center"><input class="form-check-input" type="checkbox" name="zone_actif_{{ z.pk }}" {% if z.actif %}checked{% endif %} aria-label="Actif"></td>
+        <td class="text-center small">{% if z.nb_signalements %}{{ z.nb_signalements }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+        <td class="text-end"><a href="{% url 'signalements:supprimer_zone' z.pk %}" class="btn btn-sm btn-outline-danger sig-suppr" title="Supprimer « {{ z.nom }} »" aria-label="Supprimer {{ z.nom }}">🗑</a></td>
       </tr>
     {% endfor %}
-      <tr class="table-light">
+      <tr class="table-light sig-nouvelle-ligne" data-type="zone">
         <td><input name="nouvelle_zone_nom" class="form-control form-control-sm" maxlength="60" placeholder="Nouvelle zone (ex. : Sous-sol)" aria-label="Nouvelle zone"></td>
         <td><input name="nouvelle_zone_ordre" type="number" min="0" class="form-control form-control-sm" placeholder="auto" aria-label="Ordre de la nouvelle zone"></td>
-        <td></td>
+        <td colspan="3"><button type="button" class="btn btn-sm btn-link text-danger p-0 sig-retirer-ligne d-none" aria-label="Retirer cette ligne">Retirer</button></td>
       </tr>
     </tbody>
   </table>
   </div>
-  <div class="form-text">Les zones s'affichent par ordre croissant. « Autre / je ne sais pas » est toujours proposé en plus.</div>
+  <button type="button" class="btn btn-sm btn-outline-primary sig-ajouter-ligne" data-type="zone">＋ Ajouter une ligne</button>
+  <div class="form-text">Les zones s'affichent par ordre croissant. « Autre / je ne sais pas » est toujours proposé en plus.
+  Une nouvelle zone apparaît dans la liste des lieux après l'enregistrement.</div>
 </div>
 
-<button class="btn sig-btn">Enregistrer</button>
+<div class="sig-barre-enregistrer">
+  <button class="btn sig-btn">Enregistrer</button>
+  <span id="etat-modifs" class="small text-warning-emphasis ms-2 d-none">● Modifications non enregistrées</span>
+</div>
 </form>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var form = document.getElementById('form-lieux');
+  var modifie = false, etat = document.getElementById('etat-modifs');
+  function marquer() { modifie = true; etat.classList.remove('d-none'); }
+  form.addEventListener('input', marquer);
+  form.addEventListener('change', marquer);
+  form.addEventListener('submit', function () { modifie = false; });
+  window.addEventListener('beforeunload', function (e) { if (modifie) { e.preventDefault(); e.returnValue = ''; } });
+
+  function majRetirer(corps) {
+    var lignes = corps.querySelectorAll('.sig-nouvelle-ligne');
+    lignes.forEach(function (l) { l.querySelector('.sig-retirer-ligne').classList.toggle('d-none', lignes.length < 2); });
+  }
+  function ajouterLigne(type, depuis) {
+    var corps = document.getElementById(type === 'lieu' ? 'corps-lieux' : 'corps-zones');
+    var lignes = corps.querySelectorAll('.sig-nouvelle-ligne');
+    var modele = depuis || lignes[lignes.length - 1];
+    var copie = modele.cloneNode(true);
+    copie.querySelectorAll('input').forEach(function (i) { i.value = ''; });
+    var sel = modele.querySelector('select');
+    if (sel) { copie.querySelector('select').value = sel.value; }  // même zone que la ligne précédente
+    modele.after(copie);
+    majRetirer(corps);
+    copie.querySelector('input').focus();
+  }
+  document.querySelectorAll('.sig-ajouter-ligne').forEach(function (b) {
+    b.addEventListener('click', function () { ajouterLigne(b.dataset.type); });
+  });
+  form.addEventListener('keydown', function (e) {
+    var ligne = e.target.closest('.sig-nouvelle-ligne');
+    if (e.key === 'Enter' && ligne && e.target.tagName === 'INPUT') {
+      e.preventDefault();
+      if (e.target.value.trim()) { ajouterLigne(ligne.dataset.type, ligne); }
+    }
+  });
+  form.addEventListener('click', function (e) {
+    var b = e.target.closest('.sig-retirer-ligne');
+    if (!b) { return; }
+    var corps = b.closest('tbody');
+    b.closest('tr').remove();
+    majRetirer(corps);
+  });
+})();
+</script>
 {% endblock %}

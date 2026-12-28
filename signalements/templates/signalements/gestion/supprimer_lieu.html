@@ -1,0 +1,56 @@
+{% extends "signalements/base.html" %}
+{% block title %}Supprimer le lieu {{ lieu.nom }}{% endblock %}
+{% block content %}
+<a href="{% url 'signalements:lieux' %}" class="small">← Retour aux lieux</a>
+<div class="sig-carte mt-2" style="max-width:42rem">
+  <h1 class="h5">Supprimer le lieu « {{ lieu.nom }} »{% if lieu.zone %} <span class="text-muted fw-normal">({{ lieu.zone.nom }})</span>{% endif %} ?</h1>
+  {% if erreur %}<div class="sig-erreur mb-2">{{ erreur }}</div>{% endif %}
+  <form method="post">{% csrf_token %}
+  {% if not concernes %}
+    <p class="small">Aucun signalement n'a été déposé sur ce lieu : vous pouvez le supprimer sans conséquence.</p>
+    <input type="hidden" name="choix" value="supprimer">
+    <div class="d-flex gap-2">
+      <button class="btn btn-danger">Supprimer</button>
+      <a href="{% url 'signalements:lieux' %}" class="btn btn-outline-secondary">Annuler</a>
+    </div>
+  {% else %}
+    <div class="alert alert-warning py-2 small">
+      ⚠️ <strong>{{ concernes|length }} signalement{{ concernes|length|pluralize }}</strong> {{ concernes|length|pluralize:"a,ont" }} été déposé{{ concernes|length|pluralize }} sur ce lieu{% if ouverts %}, dont <strong>{{ ouverts|length }} encore ouvert{{ ouverts|length|pluralize }}</strong>{% endif %}.
+    </div>
+    <ul class="small mb-3">
+      {% for s in concernes|slice:":8" %}<li><a href="{% url 'signalements:fiche' s.pk %}">{{ s.numero }}</a> — {{ s.sujet }} <span class="text-muted">({{ s.get_statut_display|lower }}, {{ s.cree_le|date:"d/m/Y" }})</span></li>{% endfor %}
+      {% if concernes|length > 8 %}<li class="text-muted">… et {{ concernes|length|add:"-8" }} autre(s)</li>{% endif %}
+    </ul>
+    <p class="small mb-2">Que voulez-vous faire ?</p>
+    <div class="form-check mb-2">
+      <input class="form-check-input" type="radio" name="choix" value="desactiver" id="c-desactiver" checked>
+      <label class="form-check-label" for="c-desactiver"><strong>Ne plus le proposer</strong> (recommandé) : il disparaît de la page de dépôt, reste dans cette liste et peut être réactivé.</label>
+    </div>
+    <div class="form-check mb-2">
+      <input class="form-check-input" type="radio" name="choix" value="remplacer" id="c-remplacer">
+      <label class="form-check-label" for="c-remplacer"><strong>Le remplacer par un autre lieu</strong> (doublon, faute de frappe…) : les signalements passent sur le lieu choisi, c'est noté dans leur historique, puis ce lieu est supprimé.</label>
+      <select name="remplacant" class="form-select form-select-sm mt-1" aria-label="Lieu de remplacement" style="max-width:24rem">
+        <option value="">— Choisir le lieu —</option>
+        {% for a in autres %}<option value="{{ a.pk }}">{{ a.nom }}{% if a.zone %} ({{ a.zone.nom }}){% else %} (toutes zones){% endif %}{% if not a.actif %} — inactif{% endif %}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-check mb-3">
+      <input class="form-check-input" type="radio" name="choix" value="supprimer" id="c-supprimer">
+      <label class="form-check-label" for="c-supprimer"><strong>Le supprimer quand même</strong> : les signalements gardent le nom « {{ lieu.nom }} » écrit sur leur fiche.</label>
+    </div>
+    <div class="d-flex gap-2">
+      <button class="btn btn-danger">Valider</button>
+      <a href="{% url 'signalements:lieux' %}" class="btn btn-outline-secondary">Annuler</a>
+    </div>
+  {% endif %}
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var s = document.querySelector('select[name=remplacant]'), r = document.getElementById('c-remplacer');
+  if (s && r) { s.addEventListener('change', function () { if (s.value) { r.checked = true; } }); }
+})();
+</script>
+{% endblock %}

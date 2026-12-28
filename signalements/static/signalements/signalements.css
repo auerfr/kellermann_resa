@@ -110,3 +110,7 @@ body { background: #F8FAFC; font-family: -apple-system, BlinkMacSystemFont, "Seg
   .sig-boutons-photos { grid-template-columns: 1fr; }
   .sig-photo-camera { display: none; }
 }
+
+/* Page Lieux : bouton Enregistrer toujours visible */
+.sig-barre-enregistrer { position: sticky; bottom: 0; z-index: 5; padding: .6rem 0 calc(.6rem + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--bs-body-bg, #f8f9fa) 75%, transparent); }

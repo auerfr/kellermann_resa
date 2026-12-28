@@ -5,6 +5,8 @@ import uuid
 
 import segno
 from django.contrib import messages
+from django.db import transaction
+from django.db.models import Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -15,7 +17,7 @@ from . import mails, recette
 from .acces import administrateur_requis, consultation_requise
 from .comptes import creer_membre
 from .forms import NouveauMembreForm, ParametresForm
-from .models import Lieu, MembreCA, ParametresSignalements, Signalement, Zone
+from .models import Evenement, Lieu, MembreCA, ParametresSignalements, Signalement, Zone
 from .outils import url_absolue
 from .views_ca import rendu
 
@@ -259,23 +261,32 @@ def lieux(request):
                 l.save()
                 modifs += 1
 
-        nouvelle_zone = request.POST.get("nouvelle_zone_nom", "").strip()[:60]
-        if nouvelle_zone:
-            if Zone.objects.filter(nom__iexact=nouvelle_zone).exists():
-                erreurs.append(f"La zone « {nouvelle_zone} » existe déjà.")
-            else:
-                ordre = _entier(request.POST.get("nouvelle_zone_ordre"),
-                                (Zone.objects.order_by("-ordre").values_list("ordre", flat=True).first() or 0) + 10)
-                Zone.objects.create(nom=nouvelle_zone, ordre=ordre)
-                modifs += 1
-        nouveau_lieu = request.POST.get("nouveau_lieu_nom", "").strip()[:100]
-        if nouveau_lieu:
-            zone = _zone_postee(request.POST.get("nouveau_lieu_zone"))
-            if Lieu.existe(nouveau_lieu, zone):
-                erreurs.append(f"Le lieu « {nouveau_lieu} » existe déjà dans cette zone.")
-            else:
-                Lieu.objects.create(nom=nouveau_lieu, zone=zone)
-                modifs += 1
+        # Nouvelles lignes : le formulaire peut en contenir plusieurs (bouton « + Ajouter une ligne »).
+        noms_zones = request.POST.getlist("nouvelle_zone_nom")
+        ordres_zones = request.POST.getlist("nouvelle_zone_ordre")
+        for i, nom in enumerate(noms_zones):
+            nom = nom.strip()[:60]
+            if not nom:
+                continue
+            if Zone.objects.filter(nom__iexact=nom).exists():
+                erreurs.append(f"La zone « {nom} » existe déjà.")
+                continue
+            ordre = _entier(ordres_zones[i] if i < len(ordres_zones) else None,
+                            (Zone.objects.order_by("-ordre").values_list("ordre", flat=True).first() or 0) + 10)
+            Zone.objects.create(nom=nom, ordre=ordre)
+            modifs += 1
+        noms_lieux = request.POST.getlist("nouveau_lieu_nom")
+        zones_lieux = request.POST.getlist("nouveau_lieu_zone")
+        for i, nom in enumerate(noms_lieux):
+            nom = nom.strip()[:100]
+            if not nom:
+                continue
+            zone = _zone_postee(zones_lieux[i] if i < len(zones_lieux) else None)
+            if Lieu.existe(nom, zone):
+                erreurs.append(f"Le lieu « {nom} » existe déjà dans cette zone.")
+                continue
+            Lieu.objects.create(nom=nom, zone=zone)
+            modifs += 1
 
         for e in erreurs:
             messages.error(request, e)
@@ -285,9 +296,124 @@ def lieux(request):
             messages.info(request, "Aucune modification.")
         return redirect("signalements:lieux")
 
-    return rendu(request, "signalements/gestion/lieux.html", {
-        "zones": Zone.objects.all(),
-        "liste_lieux": Lieu.objects.select_related("zone").order_by("zone__ordre", "zone__nom", "nom"),
+    liste_lieux = list(Lieu.objects.select_related("zone").order_by("zone__ordre", "zone__nom", "nom"))
+    for l in liste_lieux:
+        l.nb_signalements = signalements_du_lieu(l).count()
+    zones = list(Zone.objects.all())
+    for z in zones:
+        z.nb_signalements = z.signalements.count()
+    return rendu(request, "signalements/gestion/lieux.html", {"zones": zones, "liste_lieux": liste_lieux})
+
+
+def signalements_du_lieu(lieu):
+    """Signalements déposés sur ce lieu. Le lieu est enregistré en texte (« Nom » ou « Nom — précision »)."""
+    qs = Signalement.objects.filter(Q(lieu__iexact=lieu.nom) | Q(lieu__istartswith=f"{lieu.nom} — "))
+    return qs.filter(zone=lieu.zone) if lieu.zone_id else qs
+
+
+def _journaliser_correction(s, auteur, libelle, ancien, nouveau):
+    Evenement.objects.create(signalement=s, auteur=auteur, type=Evenement.CORRECTION, texte=libelle,
+                             ancienne_valeur=(ancien or "")[:200] or None, nouvelle_valeur=(nouveau or "")[:200] or None)
+
+
+@consultation_requise
+def supprimer_lieu(request, pk):
+    """Suppression d'un lieu de la liste. S'il a servi : désactiver, remplacer par un autre lieu, ou supprimer
+    quand même (les signalements gardent leur lieu, qui est enregistré en texte)."""
+    lieu = get_object_or_404(Lieu.objects.select_related("zone"), pk=pk)
+    concernes = list(signalements_du_lieu(lieu).select_related("zone").order_by("-cree_le"))
+    autres = Lieu.objects.exclude(pk=lieu.pk).select_related("zone").order_by("zone__ordre", "zone__nom", "nom")
+    erreur = None
+    if request.method == "POST":
+        choix = request.POST.get("choix")
+        auteur = getattr(request, "membre_ca", None)
+        if choix == "desactiver":
+            lieu.actif = False
+            lieu.save(update_fields=["actif"])
+            messages.success(request, f"« {lieu.nom} » n'est plus proposé sur la page de dépôt.")
+            return redirect("signalements:lieux")
+        if choix == "supprimer":
+            lieu.delete()
+            suite = f" Les {len(concernes)} signalement(s) concerné(s) gardent leur lieu." if concernes else ""
+            messages.success(request, f"Lieu « {lieu.nom} » supprimé.{suite}")
+            return redirect("signalements:lieux")
+        if choix == "remplacer":
+            valeur = request.POST.get("remplacant", "")
+            cible = autres.filter(pk=valeur).first() if valeur.isdigit() else None
+            if cible is None:
+                erreur = "Choisissez le lieu qui remplace celui-ci."
+            else:
+                with transaction.atomic():
+                    for s in concernes:
+                        nouveau = (cible.nom + s.lieu[len(lieu.nom):])[:210]  # garde la précision éventuelle
+                        if nouveau != s.lieu:
+                            _journaliser_correction(s, auteur, "Lieu", s.lieu, nouveau)
+                            s.lieu = nouveau
+                        if cible.zone_id and s.zone_id != cible.zone_id:
+                            _journaliser_correction(s, auteur, "Zone", s.zone.nom if s.zone else None, cible.zone.nom)
+                            s.zone = cible.zone
+                        s.save(update_fields=["lieu", "zone"])
+                    lieu.delete()
+                messages.success(request, f"« {lieu.nom} » remplacé par « {cible.nom} » dans {len(concernes)} "
+                                          f"signalement(s), puis supprimé de la liste.")
+                return redirect("signalements:lieux")
+        elif erreur is None:
+            erreur = "Choisissez une option."
+    return rendu(request, "signalements/gestion/supprimer_lieu.html", {
+        "lieu": lieu, "concernes": concernes, "autres": autres, "erreur": erreur,
+        "ouverts": [s for s in concernes if s.statut in Signalement.STATUTS_OUVERTS],
+    })
+
+
+@consultation_requise
+def supprimer_zone(request, pk):
+    """Suppression d'une zone. Si des lieux ou des signalements y sont rattachés : désactiver,
+    ou les transférer dans une autre zone avant de la supprimer."""
+    zone = get_object_or_404(Zone, pk=pk)
+    concernes = list(zone.signalements.order_by("-cree_le"))
+    lieux_zone = list(zone.lieux.all())
+    autres = Zone.objects.exclude(pk=zone.pk)
+    erreur = None
+    if request.method == "POST":
+        choix = request.POST.get("choix")
+        auteur = getattr(request, "membre_ca", None)
+        if choix == "desactiver":
+            zone.actif = False
+            zone.save(update_fields=["actif"])
+            messages.success(request, f"La zone « {zone.nom} » n'est plus proposée sur la page de dépôt.")
+            return redirect("signalements:lieux")
+        if choix == "supprimer" and not concernes:
+            with transaction.atomic():
+                zone.lieux.all().delete()
+                zone.delete()
+            suite = f" avec ses {len(lieux_zone)} lieu(x)" if lieux_zone else ""
+            messages.success(request, f"Zone « {zone.nom} » supprimée{suite}.")
+            return redirect("signalements:lieux")
+        if choix == "transferer":
+            valeur = request.POST.get("cible", "")
+            cible = autres.filter(pk=valeur).first() if valeur.isdigit() else None
+            if cible is None:
+                erreur = "Choisissez la zone qui reçoit les lieux et les signalements."
+            else:
+                with transaction.atomic():
+                    for l in lieux_zone:
+                        if Lieu.existe(l.nom, cible):
+                            l.delete()  # déjà présent dans la zone cible : doublon inutile
+                        else:
+                            l.zone = cible
+                            l.save(update_fields=["zone"])
+                    for s in concernes:
+                        _journaliser_correction(s, auteur, "Zone", zone.nom, cible.nom)
+                        s.zone = cible
+                        s.save(update_fields=["zone"])
+                    zone.delete()
+                messages.success(request, f"Zone « {zone.nom} » supprimée : {len(lieux_zone)} lieu(x) et "
+                                          f"{len(concernes)} signalement(s) transférés vers « {cible.nom} ».")
+                return redirect("signalements:lieux")
+        elif erreur is None:
+            erreur = "Choisissez une option."
+    return rendu(request, "signalements/gestion/supprimer_zone.html", {
+        "zone": zone, "concernes": concernes, "lieux_zone": lieux_zone, "autres": autres, "erreur": erreur,
     })
 
 
