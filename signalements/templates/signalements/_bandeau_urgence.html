@@ -1,4 +1,3 @@
-<div class="sig-urgence" role="alert">
-  🚨 {{ params.texte_bandeau_urgence }}
-  {% if params.telephone_president %}<br>Président : <a href="tel:{{ params.telephone_president|cut:' ' }}"><strong>{{ params.telephone_president }}</strong></a>{% endif %}
+{% load signalements_tags %}<div class="sig-urgence" role="alert">
+  🚨 {% bandeau_urgence params %}
 </div>
