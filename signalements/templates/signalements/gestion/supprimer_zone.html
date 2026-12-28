@@ -1,0 +1,55 @@
+{% extends "signalements/base.html" %}
+{% block title %}Supprimer la zone {{ zone.nom }}{% endblock %}
+{% block content %}
+<a href="{% url 'signalements:lieux' %}" class="small">← Retour aux lieux</a>
+<div class="sig-carte mt-2" style="max-width:42rem">
+  <h1 class="h5">Supprimer la zone « {{ zone.nom }} » ?</h1>
+  {% if erreur %}<div class="sig-erreur mb-2">{{ erreur }}</div>{% endif %}
+  <form method="post">{% csrf_token %}
+  {% if not concernes and not lieux_zone %}
+    <p class="small">Aucun lieu ni signalement n'est rattaché à cette zone : vous pouvez la supprimer sans conséquence.</p>
+    <input type="hidden" name="choix" value="supprimer">
+    <div class="d-flex gap-2">
+      <button class="btn btn-danger">Supprimer</button>
+      <a href="{% url 'signalements:lieux' %}" class="btn btn-outline-secondary">Annuler</a>
+    </div>
+  {% else %}
+    <div class="alert alert-warning py-2 small">
+      ⚠️ Cette zone contient
+      {% if lieux_zone %}<strong>{{ lieux_zone|length }} lieu{{ lieux_zone|length|pluralize:"x" }}</strong> ({% for l in lieux_zone %}{{ l.nom }}{% if not forloop.last %}, {% endif %}{% endfor %}){% endif %}{% if lieux_zone and concernes %} et {% endif %}{% if concernes %}<strong>{{ concernes|length }} signalement{{ concernes|length|pluralize }}</strong>{% endif %}.
+    </div>
+    <p class="small mb-2">Que voulez-vous faire ?</p>
+    <div class="form-check mb-2">
+      <input class="form-check-input" type="radio" name="choix" value="desactiver" id="c-desactiver" checked>
+      <label class="form-check-label" for="c-desactiver"><strong>Ne plus la proposer</strong> (recommandé) : elle et ses lieux disparaissent de la page de dépôt ; elle peut être réactivée.</label>
+    </div>
+    <div class="form-check mb-2">
+      <input class="form-check-input" type="radio" name="choix" value="transferer" id="c-transferer">
+      <label class="form-check-label" for="c-transferer"><strong>Tout transférer dans une autre zone</strong>, puis la supprimer. Les signalements déplacés le notent dans leur historique.</label>
+      <select name="cible" class="form-select form-select-sm mt-1" aria-label="Zone qui reçoit" style="max-width:20rem">
+        <option value="">— Choisir la zone —</option>
+        {% for a in autres %}<option value="{{ a.pk }}">{{ a.nom }}{% if not a.actif %} (inactive){% endif %}</option>{% endfor %}
+      </select>
+    </div>
+    {% if not concernes %}
+    <div class="form-check mb-3">
+      <input class="form-check-input" type="radio" name="choix" value="supprimer" id="c-supprimer">
+      <label class="form-check-label" for="c-supprimer"><strong>La supprimer avec ses lieux</strong> (aucun signalement n'y est rattaché).</label>
+    </div>
+    {% endif %}
+    <div class="d-flex gap-2 mt-3">
+      <button class="btn btn-danger">Valider</button>
+      <a href="{% url 'signalements:lieux' %}" class="btn btn-outline-secondary">Annuler</a>
+    </div>
+  {% endif %}
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var s = document.querySelector('select[name=cible]'), r = document.getElementById('c-transferer');
+  if (s && r) { s.addEventListener('change', function () { if (s.value) { r.checked = true; } }); }
+})();
+</script>
+{% endblock %}
