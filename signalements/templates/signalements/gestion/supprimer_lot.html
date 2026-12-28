@@ -1,0 +1,24 @@
+{% extends "signalements/base.html" %}
+{% block title %}Supprimer {{ selection|length }} signalement{{ selection|length|pluralize }}{% endblock %}
+{% block content %}
+<a href="{% url 'signalements:liste' %}" class="small">← Retour à la liste</a>
+<div class="sig-carte mt-2" style="max-width:40rem">
+  <h1 class="h5 text-danger">Supprimer définitivement {{ selection|length }} signalement{{ selection|length|pluralize }} ?</h1>
+  <ul class="small mb-2">
+    {% for s in selection %}<li><strong>{{ s.numero }}</strong>{% if s.est_test %} <span class="badge bg-warning text-dark">TEST</span>{% endif %} — {{ s.sujet }} <span class="text-muted">({{ s.get_statut_display|lower }}, {{ s.cree_le|date:"d/m/Y" }})</span></li>{% endfor %}
+  </ul>
+  <p class="small mb-1">{{ nb_photos }} photo{{ nb_photos|pluralize }} et tout l'historique de ces signalements seront aussi supprimés.</p>
+  {% if ouverts %}<div class="alert alert-warning py-2 small mb-2">⚠️ {{ ouverts|length }} de ces signalements {{ ouverts|length|pluralize:"est,sont" }} encore ouvert{{ ouverts|length|pluralize }} : pour un signalement traité, préférez « Fermer ».</div>{% endif %}
+  <p class="small mb-2"><strong>Cette action est irréversible</strong> et aucun mail n'est envoyé.</p>
+  <form method="post">{% csrf_token %}
+    {% for s in selection %}<input type="hidden" name="ids" value="{{ s.pk }}">{% endfor %}
+    <label for="id_confirmation" class="form-label small">Pour confirmer, tapez <code>SUPPRIMER</code> :</label>
+    <input name="confirmation" id="id_confirmation" class="form-control mb-1" autocomplete="off" autocapitalize="characters" required placeholder="SUPPRIMER">
+    {% if confirmation_erronee %}<div class="sig-erreur mb-2">Mot de confirmation incorrect : rien n'a été supprimé.</div>{% endif %}
+    <div class="d-flex gap-2 mt-2">
+      <button class="btn btn-danger">Supprimer définitivement</button>
+      <a href="{% url 'signalements:liste' %}" class="btn btn-outline-secondary">Annuler</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
